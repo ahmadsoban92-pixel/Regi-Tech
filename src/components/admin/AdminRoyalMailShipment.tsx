@@ -1,7 +1,8 @@
 "use client";
 
 import { useActionState } from "react";
-import { bookRoyalMailAction, dispatchRoyalMailAction, initialAdminActionState, recoverRoyalMailAction } from "@/app/admin/actions";
+import { bookRoyalMailAction, dispatchRoyalMailAction, recoverRoyalMailAction } from "@/app/admin/actions";
+import { initialAdminActionState } from "@/lib/adminActionState";
 import type { RoyalMailShipment } from "@/lib/royalMailWorkflow";
 
 function Feedback({ success, message }: { success: boolean; message: string }) {

@@ -2,12 +2,10 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
+import type { AdminActionState } from "@/lib/adminActionState";
 import { checkAdminUsersRateLimit } from "@/lib/rateLimit";
 import { requireOwner } from "@/services/adminAuth.service";
 import { changeAdminUser, inviteAdminUser, removeAdminUser } from "@/services/adminUsers.service";
-
-export type AdminUsersActionState = { success: boolean; message: string };
-export const initialAdminUsersActionState: AdminUsersActionState = { success: false, message: "" };
 
 const role = z.enum(["owner", "admin"]);
 const inviteSchema = z.object({
@@ -25,11 +23,11 @@ async function authorizeAndLimit() {
   return owner;
 }
 
-function result(error: unknown, fallback: string): AdminUsersActionState {
+function result(error: unknown, fallback: string): AdminActionState {
   return { success: false, message: error instanceof Error ? error.message : fallback };
 }
 
-export async function inviteAdminAction(_state: AdminUsersActionState, formData: FormData): Promise<AdminUsersActionState> {
+export async function inviteAdminAction(_state: AdminActionState, formData: FormData): Promise<AdminActionState> {
   const input = inviteSchema.safeParse(Object.fromEntries(formData));
   if (!input.success) return { success: false, message: "Enter a valid name, email and role." };
   const owner = await authorizeAndLimit();
@@ -42,7 +40,7 @@ export async function inviteAdminAction(_state: AdminUsersActionState, formData:
   }
 }
 
-export async function changeAdminAction(_state: AdminUsersActionState, formData: FormData): Promise<AdminUsersActionState> {
+export async function changeAdminAction(_state: AdminActionState, formData: FormData): Promise<AdminActionState> {
   const input = changeSchema.safeParse(Object.fromEntries(formData));
   if (!input.success) return { success: false, message: "Invalid account settings." };
   const owner = await authorizeAndLimit();
@@ -55,7 +53,7 @@ export async function changeAdminAction(_state: AdminUsersActionState, formData:
   }
 }
 
-export async function removeAdminAction(_state: AdminUsersActionState, formData: FormData): Promise<AdminUsersActionState> {
+export async function removeAdminAction(_state: AdminActionState, formData: FormData): Promise<AdminActionState> {
   const input = removeSchema.safeParse(Object.fromEntries(formData));
   if (!input.success) return { success: false, message: "Invalid account." };
   const owner = await authorizeAndLimit();

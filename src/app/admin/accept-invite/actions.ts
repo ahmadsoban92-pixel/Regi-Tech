@@ -2,14 +2,12 @@
 
 import { redirect } from "next/navigation";
 import { z } from "zod";
+import type { AdminActionState } from "@/lib/adminActionState";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { getSupabaseAdmin } from "@/lib/supabaseAdmin";
 import { requireAdmin } from "@/services/adminAuth.service";
 
-export type InvitationActionState = { success: boolean; message: string };
-export const initialInvitationActionState: InvitationActionState = { success: false, message: "" };
-
-export async function acceptInvitation(_state: InvitationActionState, formData: FormData): Promise<InvitationActionState> {
+export async function acceptInvitation(_state: AdminActionState, formData: FormData): Promise<AdminActionState> {
   const parsed = z.string().min(20).max(512).safeParse(formData.get("tokenHash"));
   if (!parsed.success) return { success: false, message: "This invitation link is invalid." };
   const supabase = await createSupabaseServerClient();
@@ -23,7 +21,7 @@ export async function acceptInvitation(_state: InvitationActionState, formData: 
   redirect("/admin/set-password");
 }
 
-export async function setInvitedPassword(_state: InvitationActionState, formData: FormData): Promise<InvitationActionState> {
+export async function setInvitedPassword(_state: AdminActionState, formData: FormData): Promise<AdminActionState> {
   await requireAdmin();
   const parsed = z.object({
     password: z.string().min(12).max(200),

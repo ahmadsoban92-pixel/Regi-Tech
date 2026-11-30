@@ -2,7 +2,8 @@
 
 import { useActionState, useEffect, useRef, useState } from "react";
 import adminContent from "@/content/admin.json";
-import { changeAdminAction, initialAdminUsersActionState, inviteAdminAction, removeAdminAction } from "@/app/admin/(portal)/users/actions";
+import { changeAdminAction, inviteAdminAction, removeAdminAction } from "@/app/admin/(portal)/users/actions";
+import { initialAdminActionState } from "@/lib/adminActionState";
 import type { AdminUserEvent, ManagedAdminUser } from "@/services/adminUsers.service";
 
 function Feedback({ success, message }: { success: boolean; message: string }) {
@@ -10,7 +11,7 @@ function Feedback({ success, message }: { success: boolean; message: string }) {
 }
 
 function InviteForm() {
-  const [state, action, pending] = useActionState(inviteAdminAction, initialAdminUsersActionState);
+  const [state, action, pending] = useActionState(inviteAdminAction, initialAdminActionState);
   const form = useRef<HTMLFormElement>(null);
   useEffect(() => { if (state.success) form.current?.reset(); }, [state]);
   return (
@@ -31,8 +32,8 @@ function InviteForm() {
 function UserRow({ user, currentUserId }: { user: ManagedAdminUser; currentUserId: string }) {
   const [role, setRole] = useState(user.role);
   const [active, setActive] = useState(user.active);
-  const [changeState, changeAction, changing] = useActionState(changeAdminAction, initialAdminUsersActionState);
-  const [removeState, removeAction, removing] = useActionState(removeAdminAction, initialAdminUsersActionState);
+  const [changeState, changeAction, changing] = useActionState(changeAdminAction, initialAdminActionState);
+  const [removeState, removeAction, removing] = useActionState(removeAdminAction, initialAdminActionState);
   const self = user.id === currentUserId;
   useEffect(() => { setRole(user.role); setActive(user.active); }, [user.role, user.active]);
   return (

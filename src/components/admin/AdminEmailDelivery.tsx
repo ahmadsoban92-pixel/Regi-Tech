@@ -3,8 +3,9 @@
 import Link from "next/link";
 import { useActionState } from "react";
 
-import { initialEmailRetryActionState, retryEmailAction } from "@/app/admin/(portal)/emails/actions";
+import { retryEmailAction } from "@/app/admin/(portal)/emails/actions";
 import adminContent from "@/content/admin.json";
+import { initialAdminActionState } from "@/lib/adminActionState";
 import { EMAIL_OUTBOX_KINDS, EMAIL_OUTBOX_STATUSES, type EmailOutboxKind, type EmailOutboxStatus } from "@/lib/emailOutbox";
 import type { AdminEmailRow } from "@/services/adminEmails.service";
 
@@ -32,7 +33,7 @@ function date(value: string | null) {
 }
 
 function RetryButton({ id }: { id: string }) {
-  const [state, action, pending] = useActionState(retryEmailAction, initialEmailRetryActionState);
+  const [state, action, pending] = useActionState(retryEmailAction, initialAdminActionState);
   return (
     <form action={action} className="min-w-32">
       <input name="id" type="hidden" value={id} />

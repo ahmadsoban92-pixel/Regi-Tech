@@ -2,13 +2,11 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
+import type { AdminActionState } from "@/lib/adminActionState";
 import { scheduleEmailOutboxProcessing } from "@/lib/emailScheduling";
 import { adminRepository } from "@/services/admin.service";
 import { requireAdmin } from "@/services/adminAuth.service";
 import { bookRoyalMailShipment, dispatchRoyalMailShipment, getRoyalMailShipment, recoverRoyalMailShipment } from "@/services/royalMailShipment.service";
-
-export type AdminActionState = { success: boolean; message: string };
-export const initialAdminActionState: AdminActionState = { success: false, message: "" };
 
 const referenceSchema = z.string().trim().min(1).max(32);
 const controlsSchema = z.object({
