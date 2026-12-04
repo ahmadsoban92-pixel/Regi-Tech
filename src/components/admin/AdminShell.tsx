@@ -3,7 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ClipboardList, LayoutDashboard, LogOut, MailCheck, Menu, Users, X } from "lucide-react";
+import { BadgePercent, ClipboardList, LayoutDashboard, LogOut, MailCheck, Menu, PoundSterling, Users, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import adminContent from "@/content/admin.json";
 
@@ -25,6 +25,8 @@ function AdminNavigation({ adminEmail, role, onNavigate }: { adminEmail: string;
   const visibleLinks = role === "owner" ? [
     ...links,
     { href: "/admin/emails", label: adminContent.navigation.emails, icon: MailCheck },
+    { href: "/admin/promotions", label: "Promotions", icon: BadgePercent },
+    { href: "/admin/prices", label: "Prices", icon: PoundSterling },
     { href: "/admin/users", label: adminContent.navigation.users, icon: Users },
   ] : links;
   return (

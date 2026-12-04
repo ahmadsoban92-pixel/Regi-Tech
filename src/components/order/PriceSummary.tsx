@@ -1,9 +1,11 @@
 import { formatPrice, getOrderTotal, getPriceBreakdown } from "@/lib/orderPricing";
 import type { PlateConfiguration } from "@/types/order";
+import { useOrderFlow } from "@/components/order/OrderFlowProvider";
 
 export function PriceSummary({ config, compact = false, quantity = 1 }: { config: PlateConfiguration; compact?: boolean; quantity?: number }) {
-  const lines = getPriceBreakdown(config);
-  const total = getOrderTotal(config) * quantity;
+  const { pricing } = useOrderFlow();
+  const lines = getPriceBreakdown(config, pricing);
+  const total = getOrderTotal(config, pricing) * quantity;
 
   return (
     <aside className="panel p-5">

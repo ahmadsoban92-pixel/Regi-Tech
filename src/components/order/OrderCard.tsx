@@ -4,6 +4,7 @@ import { PlatePreview } from "@/components/order/PlatePreview";
 import { formatPrice, getOrderTotal, getPriceBreakdown } from "@/lib/orderPricing";
 import type { PlateConfiguration, PriceLine } from "@/types/order";
 import { FIXING_OPTIONS, formatPlateSize, getCountryFlagDefinition, getProductRule } from "@/lib/productCatalog";
+import { DEFAULT_PRICE_CATALOG, type PriceCatalog } from "@/lib/pricingCatalog";
 
 type OrderCardProps = {
   config: PlateConfiguration;
@@ -13,9 +14,10 @@ type OrderCardProps = {
   quantity?: number;
   editHref?: string;
   onEdit?: () => void;
+  pricing?: PriceCatalog;
 };
 
-export function OrderCard({ config, editable = false, editHref = "/design", onEdit, persistedPriceBreakdown, persistedTotalPence, quantity = 1 }: OrderCardProps) {
+export function OrderCard({ config, editable = false, editHref = "/design", onEdit, persistedPriceBreakdown, persistedTotalPence, quantity = 1, pricing = DEFAULT_PRICE_CATALOG }: OrderCardProps) {
   const rule = getProductRule(config.productId);
   const details = [
     formatPlateSize(config),
@@ -26,8 +28,8 @@ export function OrderCard({ config, editable = false, editHref = "/design", onEd
     rule.slogan ? (config.sloganMode === "custom" ? `Slogan “${config.sloganText}” (${config.sloganFont}${config.sloganPlacement === "border" ? ", in bottom border" : ""})` : "No slogan") : "",
     FIXING_OPTIONS[config.fixing].label,
   ].filter(Boolean);
-  const lines = persistedPriceBreakdown ?? getPriceBreakdown(config);
-  const total = persistedTotalPence === undefined ? getOrderTotal(config) * quantity : persistedTotalPence / 100;
+  const lines = persistedPriceBreakdown ?? getPriceBreakdown(config, pricing);
+  const total = persistedTotalPence === undefined ? getOrderTotal(config, pricing) * quantity : persistedTotalPence / 100;
 
   return (
     <article className="panel p-4 sm:p-6">

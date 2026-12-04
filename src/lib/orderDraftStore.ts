@@ -57,7 +57,7 @@ function sanitizeItem(value: unknown, index: number): CartItem | null {
   if (!config) return null;
   const id = typeof raw.id === "string" && /^[A-Za-z0-9-]{1,64}$/.test(raw.id) ? raw.id : `migrated-${index + 1}`;
   const quantity = Math.min(20, Math.max(1, Number.isInteger(raw.quantity) ? raw.quantity! : 1));
-  return { id, config, quantity };
+  return { id, config, quantity, priceRevision: Number.isInteger(raw.priceRevision) && (raw.priceRevision ?? 0) > 0 ? raw.priceRevision : undefined };
 }
 
 function parseDraft(raw: string | null): OrderDraftSnapshot {

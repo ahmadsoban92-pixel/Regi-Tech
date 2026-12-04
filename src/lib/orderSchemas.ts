@@ -126,6 +126,7 @@ export const cartItemSchema = z.object({
   id: z.string().min(1).max(64).regex(/^[A-Za-z0-9-]+$/, "Cart item identifier is invalid."),
   config: plateConfigurationSchema,
   quantity: z.number().int().min(1).max(ORDER_QUANTITY_MAX),
+  priceRevision: z.number().int().positive().optional(),
 });
 
 const uploadIdSchema = z.string().uuid("The upload identifier is invalid.").optional();
@@ -138,6 +139,8 @@ export const checkoutSubmissionSchema = z.object({
   items: z.array(checkoutItemSchema).min(1, "Add at least one plate to the cart.").max(ORDER_QUANTITY_MAX),
   customer: customerDetailsSchema,
   orderNotes: z.string().max(ORDER_NOTES_MAX, `Order notes must be ${ORDER_NOTES_MAX} characters or fewer.`),
+  pricingRevision: z.number().int().positive().optional(),
+  promotionCode: z.string().trim().max(64).regex(/^[A-Za-z0-9-]*$/).optional(),
 }).superRefine((value, context) => {
   const totalQuantity = value.items.reduce((total, item) => total + item.quantity, 0);
   if (totalQuantity > ORDER_QUANTITY_MAX) {

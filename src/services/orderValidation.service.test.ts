@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { CheckoutSubmissionValues } from "@/lib/orderSchemas";
 import { createDefaultConfiguration } from "@/lib/productCatalog";
 import { canonicalizeCheckoutSubmission } from "@/services/orderValidation.service";
+import { DEFAULT_PRICE_CATALOG } from "@/lib/pricingCatalog";
 
 const customer = {
   firstName: "Test",
@@ -15,6 +16,19 @@ const customer = {
 };
 
 describe("checkout order validation", () => {
+  it("rejects a cart revision that changed before payment", () => {
+    const submission: CheckoutSubmissionValues = {
+      items: [{ id: "stale", config: createDefaultConfiguration("2d-road-legal", "AB12CDE"), quantity: 1 }],
+      customer, orderNotes: "", pricingRevision: 1,
+    };
+    const current = { revision: 2, prices: { ...DEFAULT_PRICE_CATALOG.prices, "base:2d-road-legal": 1599 } };
+    expect(() => canonicalizeCheckoutSubmission(submission, {}, current)).toThrow("Prices changed");
+    submission.pricingRevision = 2;
+    const result = canonicalizeCheckoutSubmission(submission, {}, current);
+    expect(result.subtotalPence).toBe(1599);
+    expect(result.items[0].config.basePrice).toBe(15.99);
+  });
+
   it("allows a road-legal order without a V5C upload", () => {
     const submission: CheckoutSubmissionValues = {
       items: [{ id: "road-line", config: createDefaultConfiguration("2d-road-legal", "AB12CDE"), quantity: 1 }],

@@ -7,6 +7,7 @@ import { hashOrderUploadSession, isOrderUploadSessionToken, ORDER_UPLOAD_SESSION
 import { checkOrderCheckoutRateLimit } from "@/lib/rateLimit";
 import { getRequestIdentifier } from "@/lib/request";
 import { createCheckoutOrder } from "@/services/order.service";
+import { PromotionUnavailableError } from "@/services/promotions.service";
 import { OrderValidationError, parseCheckoutSubmission } from "@/services/orderValidation.service";
 import { resolvePendingOrderUploads } from "@/services/orderUpload.service";
 
@@ -57,6 +58,7 @@ export async function POST(request: NextRequest) {
     return response;
   } catch (error) {
     if (error instanceof OrderValidationError) return sendError(error.message, 400, error.errors);
+    if (error instanceof PromotionUnavailableError) return sendError(error.message, 400);
     if (error instanceof ServerConfigurationError) return sendError("Secure checkout is not configured yet. Please contact our team.", 503);
     if (error instanceof Error && /10 MB|Upload a|file name|empty/i.test(error.message)) return sendError(error.message, 400);
     console.error("Checkout creation failed", error);

@@ -6,6 +6,9 @@ import { createOrderAccess, verifyOrderAccessToken } from "@/lib/orderAccess";
 import { getStripeClient } from "@/lib/stripeClient";
 import { getPaidSessionAmounts } from "@/lib/stripeDiscount";
 import { getSupabaseAdmin } from "@/lib/supabaseAdmin";
+import { getActivePricing } from "@/services/pricing.service";
+import { checkPromotion, finishPromotion, getPromotionByCode, PromotionUnavailableError, reservePromotion } from "@/services/promotions.service";
+import { getOrCreateStripeCustomer } from "@/services/stripeCustomer.service";
 import type { CheckoutSubmissionValues } from "@/lib/orderSchemas";
 import type { OrderConfirmationData, PaymentStatus, VerificationStatus } from "@/types/orderApi";
 import type { PlateConfiguration, PriceLine } from "@/types/order";
@@ -29,6 +32,7 @@ type StoredOrder = {
   verification_status: VerificationStatus;
   customer: { email: string };
   subtotal_pence: number;
+  pricing_revision: number;
   delivery_pence: number;
   discount_pence: number;
   total_pence: number;
@@ -38,6 +42,8 @@ type StoredOrder = {
   stripe_checkout_session_id: string | null;
   created_at: string;
   items: StoredOrderItem[];
+  applied_promotion_id: string | null;
+  applied_promotion_code: string | null;
 };
 
 function createReference() {
@@ -57,11 +63,19 @@ function integrationIdentifier() {
 async function createStripeCheckoutSession(order: StoredOrder, attemptNumber: number) {
   const stripe = getStripeClient();
   const env = getStripeServerEnv();
+  const customerId = await getOrCreateStripeCustomer(order.customer.email);
+  let stripePromotionId: string | undefined;
+  if (order.applied_promotion_id) {
+    const promotion = order.applied_promotion_code ? await getPromotionByCode(order.applied_promotion_code) : null;
+    if (!promotion || promotion.id !== order.applied_promotion_id) throw new PromotionUnavailableError();
+    stripePromotionId = promotion.stripe_promotion_id;
+  }
   const session = await stripe.checkout.sessions.create({
     integration_identifier: integrationIdentifier(),
     mode: "payment",
-    allow_promotion_codes: true,
-    customer_email: order.customer.email,
+    customer: customerId,
+    discounts: stripePromotionId ? [{ promotion_code: stripePromotionId }] : undefined,
+    expires_at: Math.floor(Date.now() / 1000) + 60 * 60,
     client_reference_id: order.id,
     metadata: { orderId: order.id, orderReference: order.reference },
     payment_intent_data: { metadata: { orderId: order.id, orderReference: order.reference } },
@@ -113,7 +127,9 @@ async function cleanupFailedOrder(orderId: string, uploads: Array<{ bucket: stri
 }
 
 export async function createCheckoutOrder(submission: CheckoutSubmissionValues, filesByItemId: Record<string, OrderItemFiles>, uploadSessionHash: string) {
-  const canonical = canonicalizeCheckoutSubmission(submission, filesByItemId);
+  const pricing = await getActivePricing();
+  const canonical = canonicalizeCheckoutSubmission(submission, filesByItemId, pricing);
+  const offer = submission.promotionCode ? await checkPromotion(submission.promotionCode, canonical.customer.email, canonical.subtotalPence) : null;
   const supabase = getSupabaseAdmin();
   const orderId = randomUUID();
   const reference = createReference();
@@ -127,8 +143,9 @@ export async function createCheckoutOrder(submission: CheckoutSubmissionValues, 
     delivery_address: canonical.customer.deliveryAddress, billing_address: canonical.customer.billingAddress,
     configuration: firstItem.config,
     price_breakdown: firstItem.priceBreakdown.map((line) => ({ label: line.label, amountPence: Math.round(line.amount * 100) })),
-    quantity: totalQuantity, subtotal_pence: canonical.subtotalPence, delivery_pence: canonical.deliveryPence,
-    discount_pence: 0, total_pence: canonical.totalPence, currency: "gbp" as const,
+    quantity: totalQuantity, subtotal_pence: canonical.subtotalPence, pricing_revision: pricing.revision, delivery_pence: canonical.deliveryPence,
+    discount_pence: offer?.discountPence ?? 0, total_pence: offer?.totalPence ?? canonical.totalPence, currency: "gbp" as const,
+    applied_promotion_id: offer?.promotion.id ?? null, applied_promotion_code: offer?.promotion.code ?? null,
     special_instructions: "", order_notes: canonical.orderNotes, additional_notes: canonical.customer.additionalNotes,
     checkout_access_token_hash: access.tokenHash,
   };
@@ -141,6 +158,7 @@ export async function createCheckoutOrder(submission: CheckoutSubmissionValues, 
   }));
   const uploads: Array<{ bucket: string; objectPath: string }> = [];
   try {
+    if (offer) await reservePromotion(offer.promotion, canonical.customer.email, orderId);
     const { error: eventError } = await supabase.from("order_events").insert({ order_id: orderId, event_type: "order_created", title: "Order placed", actor_name: "System", source_key: `order-created:${orderId}` });
     if (eventError) throw new Error("Unable to create the order activity record.");
     const { error: itemsError } = await supabase.from("order_items").insert(storedItems.map((item) => ({ ...item, order_id: orderId })));
@@ -153,10 +171,11 @@ export async function createCheckoutOrder(submission: CheckoutSubmissionValues, 
     }
     const storedOrder: StoredOrder = { ...insert, items: storedItems, stripe_checkout_session_id: null, created_at: new Date().toISOString() };
     const session = await createStripeCheckoutSession(storedOrder, 1);
-    const { error: attemptError } = await supabase.rpc("register_payment_attempt", { p_order_id: orderId, p_session_id: session.id, p_amount_pence: canonical.totalPence });
+    const { error: attemptError } = await supabase.rpc("register_payment_attempt", { p_order_id: orderId, p_session_id: session.id, p_amount_pence: insert.total_pence });
     if (attemptError) { await getStripeClient().checkout.sessions.expire(session.id).catch(() => undefined); throw new Error("Unable to register the payment attempt."); }
     return { reference, checkoutUrl: session.url!, cookieValue: access.cookieValue };
   } catch (error) {
+    if (offer) await finishPromotion(orderId, false).catch(() => undefined);
     await cleanupFailedOrder(orderId, uploads);
     throw error;
   }
@@ -164,7 +183,7 @@ export async function createCheckoutOrder(submission: CheckoutSubmissionValues, 
 
 async function loadStoredOrder(reference: string): Promise<StoredOrder> {
   const supabase = getSupabaseAdmin();
-  const { data, error } = await supabase.from("orders").select("id,reference,payment_status,verification_status,customer,subtotal_pence,delivery_pence,discount_pence,total_pence,currency,order_notes,checkout_access_token_hash,stripe_checkout_session_id,created_at").eq("reference", reference).maybeSingle();
+  const { data, error } = await supabase.from("orders").select("id,reference,payment_status,verification_status,customer,subtotal_pence,pricing_revision,delivery_pence,discount_pence,total_pence,currency,order_notes,checkout_access_token_hash,stripe_checkout_session_id,created_at,applied_promotion_id,applied_promotion_code").eq("reference", reference).maybeSingle();
   if (error || !data) throw new OrderValidationError("The order could not be found.");
   const { data: items, error: itemsError } = await supabase.from("order_items").select("id,position,configuration,price_breakdown,quantity,unit_total_pence,line_total_pence").eq("order_id", data.id).order("position", { ascending: true });
   if (itemsError || !items?.length) throw new OrderValidationError("The order items could not be found.");
@@ -179,6 +198,15 @@ export async function retryCheckoutOrder(reference: string, accessToken: string)
   if (order.stripe_checkout_session_id) {
     const existing = await getStripeClient().checkout.sessions.retrieve(order.stripe_checkout_session_id);
     if (existing.status === "open" && existing.url) return { reference, checkoutUrl: existing.url };
+  }
+  if (order.pricing_revision !== (await getActivePricing()).revision) {
+    throw new OrderValidationError("Prices changed. Review the updated total in your cart before retrying payment.");
+  }
+  if (order.applied_promotion_code) {
+    await checkPromotion(order.applied_promotion_code, order.customer.email, order.subtotal_pence, order.id);
+    const promotion = await getPromotionByCode(order.applied_promotion_code);
+    if (!promotion) throw new OrderValidationError("This code is unavailable for this order.");
+    await reservePromotion(promotion, order.customer.email, order.id);
   }
   const { count } = await supabase.from("payment_attempts").select("id", { count: "exact", head: true }).eq("order_id", order.id);
   const session = await createStripeCheckoutSession(order, (count ?? 0) + 1);
@@ -215,5 +243,9 @@ export async function applyStripeCheckoutEvent(event: Stripe.Event) {
   const amounts = paymentStatus === "paid" ? getPaidSessionAmounts(session) : null;
   const { data, error } = await getSupabaseAdmin().rpc("apply_stripe_event", { p_event_id: event.id, p_event_type: event.type, p_session_id: session.id, p_payment_status: paymentStatus, p_attempt_status: attemptStatus, p_payment_intent_id: stripePaymentIntentId(session) as string, p_paid_at: (paymentStatus === "paid" ? new Date().toISOString() : null) as string, p_amount_subtotal: paymentStatus === "paid" ? session.amount_subtotal : null, p_amount_total: amounts?.totalPence ?? null, p_amount_discount: amounts?.discountPence ?? null });
   if (error) throw new Error("Unable to apply the Stripe event.");
+  if (paymentStatus === "paid" || paymentStatus === "payment_failed" || paymentStatus === "expired") {
+    const { data: attempt } = await getSupabaseAdmin().from("payment_attempts").select("order_id").eq("stripe_checkout_session_id", session.id).maybeSingle();
+    if (attempt?.order_id) await finishPromotion(attempt.order_id, paymentStatus === "paid", session.id);
+  }
   return { processed: Boolean(data), ignored: false };
 }

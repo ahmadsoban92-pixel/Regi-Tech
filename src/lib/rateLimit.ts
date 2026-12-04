@@ -13,6 +13,7 @@ const LIMITS = {
   adminLogin: { maximum: 10, windowSeconds: 15 * 60 },
   adminUsers: { maximum: 20, windowSeconds: 15 * 60 },
   upload: { maximum: 60, windowSeconds: 15 * 60 },
+  promotion: { maximum: 15, windowSeconds: 10 * 60 },
 } as const;
 
 function hashIdentifier(identifier: string) {
@@ -40,3 +41,4 @@ export const checkContactRateLimit = (identifier: string) => checkRateLimit(iden
 export const checkAdminLoginRateLimit = (identifier: string) => checkRateLimit(identifier, "adminLogin");
 export const checkAdminUsersRateLimit = (identifier: string) => checkRateLimit(identifier, "adminUsers");
 export const checkOrderUploadRateLimit = (identifier: string) => checkRateLimit(identifier, "upload");
+export const checkPromotionQuoteRateLimit = (identifier: string) => checkRateLimit(identifier, "promotion");

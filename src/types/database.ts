@@ -6,6 +6,13 @@ export type Json =
   | { [key: string]: Json | undefined }
   | Json[]
 
+type ManagedTable<Row, Insert = Partial<Row>> = {
+  Row: Row
+  Insert: Insert
+  Update: Partial<Row>
+  Relationships: []
+}
+
 export type Database = {
   // Allows to automatically instantiate createClient with right options
   // instead of createClient<Database, { PostgrestVersion: 'XX' }>(URL, KEY)
@@ -14,6 +21,17 @@ export type Database = {
   }
   public: {
     Tables: {
+      pricing_catalog: ManagedTable<{ id: boolean; revision: number; active_prices: Json; draft_prices: Json | null; updated_at: string }>
+      pricing_history: ManagedTable<{ revision: number; prices: Json; actor_id: string | null; published_at: string }>
+      stripe_customers: ManagedTable<{ normalized_email: string; stripe_customer_id: string | null; created_at: string }>
+      promotions: ManagedTable<{
+        id: string; code: string; stripe_coupon_id: string; stripe_promotion_id: string;
+        kind: string; value: number; expires_at: string | null; max_redemptions: number | null;
+        minimum_pence: number | null; first_time_only: boolean; once_per_customer: boolean;
+        active: boolean; created_by: string | null; created_at: string
+      }>
+      promotion_banner: ManagedTable<{ id: boolean; promotion_id: string | null; message: string; updated_by: string | null; updated_at: string }>
+      promotion_uses: ManagedTable<{ promotion_id: string; normalized_email: string; order_id: string; status: string; expires_at: string }>
       admin_user_events: {
         Row: {
           id: string
@@ -364,6 +382,9 @@ export type Database = {
       }
       orders: {
         Row: {
+          applied_promotion_id: string | null
+          applied_promotion_code: string | null
+          customer_email_normalized: string | null
           additional_notes: string
           billing_address: Json
           cancellation_reason: string
@@ -378,6 +399,7 @@ export type Database = {
           delivery_address: Json
           delivery_pence: number
           discount_pence: number
+          pricing_revision: number
           dispatched_at: string | null
           fulfilment_status: string
           id: string
@@ -397,6 +419,8 @@ export type Database = {
           verification_status: string
         }
         Insert: {
+          applied_promotion_id?: string | null
+          applied_promotion_code?: string | null
           additional_notes?: string
           billing_address: Json
           cancellation_reason?: string
@@ -411,6 +435,7 @@ export type Database = {
           delivery_address: Json
           delivery_pence?: number
           discount_pence?: number
+          pricing_revision?: number
           dispatched_at?: string | null
           fulfilment_status?: string
           id: string
@@ -430,6 +455,8 @@ export type Database = {
           verification_status: string
         }
         Update: {
+          applied_promotion_id?: string | null
+          applied_promotion_code?: string | null
           additional_notes?: string
           billing_address?: Json
           cancellation_reason?: string
@@ -444,6 +471,7 @@ export type Database = {
           delivery_address?: Json
           delivery_pence?: number
           discount_pence?: number
+          pricing_revision?: number
           dispatched_at?: string | null
           fulfilment_status?: string
           id?: string
@@ -654,6 +682,9 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      publish_pricing: { Args: { p_actor_id: string; p_expected_revision: number; p_expected_updated_at: string }; Returns: number }
+      reserve_promotion_use: { Args: { p_promotion_id: string; p_email: string; p_order_id: string; p_expires_at: string }; Returns: boolean }
+      finish_promotion_use: { Args: { p_order_id: string; p_paid: boolean; p_session_id?: string | null }; Returns: undefined }
       admin_reserve_royal_mail_shipment: {
         Args: { p_order_id: string; p_service_code: string; p_weight_grams: number; p_length_mm: number; p_width_mm: number; p_depth_mm: number; p_actor_id: string }
         Returns: Json

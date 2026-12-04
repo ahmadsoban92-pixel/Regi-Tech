@@ -1,10 +1,12 @@
 "use client";
 
-import { createContext, useCallback, useContext, useMemo, useState, useSyncExternalStore } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { clearOrderDraft, getOrderDraftServerSnapshot, getOrderDraftSnapshot, subscribeToOrderDraft, updateOrderDraft } from "@/lib/orderDraftStore";
 import { matchingCheckoutItemIds } from "@/lib/checkoutCart";
 import { createDefaultConfiguration } from "@/lib/productCatalog";
 import { getCartQuantity } from "@/lib/orderPricing";
+import { DEFAULT_PRICE_CATALOG, type PriceCatalog } from "@/lib/pricingCatalog";
+import type { ApiEnvelope } from "@/types/address";
 import type { CartItem, CustomerDetails, PlateConfiguration } from "@/types/order";
 
 const emptyAddress = { addressLine1: "", addressLine2: "", town: "", county: "", postcode: "", country: "United Kingdom" };
@@ -40,6 +42,11 @@ type OrderFlowContextValue = {
   rememberCheckoutCart: (reference: string, items: CartItem[]) => void;
   completePaidCheckout: (reference: string) => void;
   resetOrder: () => void;
+  pricing: PriceCatalog;
+  pricingReady: boolean;
+  pricesChanged: boolean;
+  acceptCurrentPrices: () => void;
+  refreshPricing: () => Promise<void>;
 };
 
 const OrderFlowContext = createContext<OrderFlowContextValue | null>(null);
@@ -51,6 +58,25 @@ export function OrderFlowProvider({ children }: { children: React.ReactNode }) {
   const [uploadedLogoFile, setUploadedLogoFile] = useState<File | null>(null);
   const [artworkFiles, setArtworkFiles] = useState<Record<string, File>>({});
   const [editorRevision, setEditorRevision] = useState(0);
+  const [pricing, setPricing] = useState<PriceCatalog>(DEFAULT_PRICE_CATALOG);
+  const [pricingReady, setPricingReady] = useState(false);
+  const refreshPricing = useCallback(async () => {
+    const response = await fetch("/api/v1/pricing", { cache: "no-store" });
+    const payload = await response.json() as ApiEnvelope<PriceCatalog>;
+    if (!response.ok || !payload.data) { setPricingReady(false); return; }
+    setPricing(payload.data);
+    setPricingReady(true);
+  }, []);
+  useEffect(() => {
+    void refreshPricing();
+    const onFocus = () => { void refreshPricing(); };
+    window.addEventListener("focus", onFocus);
+    return () => window.removeEventListener("focus", onFocus);
+  }, [refreshPricing]);
+  const pricesChanged = draft.items.some((item) => item.priceRevision !== pricing.revision);
+  const acceptCurrentPrices = useCallback(() => {
+    updateOrderDraft((current) => ({ ...current, items: current.items.map((item) => ({ ...item, priceRevision: pricing.revision })) }));
+  }, [pricing.revision]);
 
   const setConfig = useCallback<React.Dispatch<React.SetStateAction<PlateConfiguration>>>((action) => {
     updateOrderDraft((current) => ({
@@ -86,7 +112,7 @@ export function OrderFlowProvider({ children }: { children: React.ReactNode }) {
       if (quantityWithoutExisting + quantity > 20) return current;
       accepted = true;
       targetId = existing?.id ?? crypto.randomUUID();
-      const item: CartItem = { id: targetId, config, quantity };
+      const item: CartItem = { id: targetId, config, quantity, priceRevision: pricing.revision };
       return {
         ...current,
         activeConfig: config,
@@ -103,7 +129,7 @@ export function OrderFlowProvider({ children }: { children: React.ReactNode }) {
       });
     }
     return accepted;
-  }, [uploadedLogoFile]);
+  }, [uploadedLogoFile, pricing.revision]);
 
   const editCartItem = useCallback((itemId: string) => {
     let found = false;
@@ -207,7 +233,8 @@ export function OrderFlowProvider({ children }: { children: React.ReactNode }) {
     customer, setCustomer, cartOpen, setCartOpen, uploadedLogoFile, setUploadedLogoFile,
     artworkFiles, setArtworkFileForItem, selectProduct, addOrUpdateCartItem, editCartItem,
     removeCartItem, setItemQuantity, beginNewPlate, rememberCheckoutCart, completePaidCheckout, resetOrder,
-  }), [addOrUpdateCartItem, artworkFiles, beginNewPlate, cartOpen, completePaidCheckout, customer, draft, editCartItem, editorRevision, rememberCheckoutCart, removeCartItem, resetOrder, selectProduct, setArtworkFileForItem, setConfig, setItemQuantity, setOrderNotes, uploadedLogoFile]);
+    pricing, pricingReady, pricesChanged, acceptCurrentPrices, refreshPricing,
+  }), [acceptCurrentPrices, addOrUpdateCartItem, artworkFiles, beginNewPlate, cartOpen, completePaidCheckout, customer, draft, editCartItem, editorRevision, pricesChanged, pricing, pricingReady, refreshPricing, rememberCheckoutCart, removeCartItem, resetOrder, selectProduct, setArtworkFileForItem, setConfig, setItemQuantity, setOrderNotes, uploadedLogoFile]);
 
   return <OrderFlowContext.Provider value={value}>{children}</OrderFlowContext.Provider>;
 }

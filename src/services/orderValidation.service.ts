@@ -1,6 +1,7 @@
 import { checkoutSubmissionSchema, createConfiguratorSchema } from "@/lib/orderSchemas";
 import { getOrderTotalPence, getPriceBreakdown } from "@/lib/orderPricing";
 import { getProductRule } from "@/lib/productCatalog";
+import { DEFAULT_PRICE_CATALOG, basePricePence, type PriceCatalog } from "@/lib/pricingCatalog";
 import type { CheckoutSubmissionValues } from "@/lib/orderSchemas";
 import type { PlateConfiguration } from "@/types/order";
 import type { ResolvedOrderUpload } from "@/services/orderUpload.service";
@@ -25,10 +26,10 @@ export function parseCheckoutSubmission(value: unknown): CheckoutSubmissionValue
   return result.data;
 }
 
-function canonicalizeItem(item: CheckoutSubmissionValues["items"][number], files: OrderItemFiles) {
+function canonicalizeItem(item: CheckoutSubmissionValues["items"][number], files: OrderItemFiles, catalog: PriceCatalog) {
   const rule = getProductRule(item.config.productId);
   const config = item.config;
-  if (config.productName !== rule.name || config.badge !== rule.badge || config.basePrice !== rule.basePrice) reject("The submitted product pricing does not match the current catalogue.", `items.${item.id}.basePrice`);
+  if (config.productName !== rule.name || config.badge !== rule.badge) reject("The selected product is not valid.", `items.${item.id}.productId`);
   if (config.useType !== rule.useType) reject("The selected plate use type is not valid for this product.");
   if (!rule.sizes.includes(config.size)) reject("The selected plate size is not available for this product.", `items.${item.id}.size`);
   if (!rule.innerBorders.includes(config.innerBorder)) reject("The selected inner border is not available for this product.", `items.${item.id}.innerBorder`);
@@ -64,7 +65,7 @@ function canonicalizeItem(item: CheckoutSubmissionValues["items"][number], files
     productName: rule.name,
     badge: rule.badge,
     useType: rule.useType,
-    basePrice: rule.basePrice,
+    basePrice: basePricePence(catalog, rule.id) / 100,
     registration: configuratorResult.data.registration,
     customWidth: configuratorResult.data.customWidth,
     customHeight: configuratorResult.data.customHeight,
@@ -78,13 +79,14 @@ function canonicalizeItem(item: CheckoutSubmissionValues["items"][number], files
     countryFlag: rule.countryFlags.includes(config.countryFlag) ? config.countryFlag : "none",
     specialRequirements: configuratorResult.data.specialRequirements,
   };
-  const priceBreakdown = getPriceBreakdown(canonicalConfig);
-  const unitTotalPence = getOrderTotalPence(canonicalConfig);
+  const priceBreakdown = getPriceBreakdown(canonicalConfig, catalog);
+  const unitTotalPence = getOrderTotalPence(canonicalConfig, catalog);
   return { id: item.id, config: canonicalConfig, quantity: item.quantity, priceBreakdown, unitTotalPence, lineTotalPence: unitTotalPence * item.quantity, files };
 }
 
-export function canonicalizeCheckoutSubmission(submission: CheckoutSubmissionValues, filesByItemId: Record<string, OrderItemFiles>) {
-  const items = submission.items.map((item) => canonicalizeItem(item, filesByItemId[item.id] ?? { artwork: null, v5c: null }));
+export function canonicalizeCheckoutSubmission(submission: CheckoutSubmissionValues, filesByItemId: Record<string, OrderItemFiles>, catalog: PriceCatalog = DEFAULT_PRICE_CATALOG) {
+  if (submission.pricingRevision && submission.pricingRevision !== catalog.revision) reject("Prices changed. Review the updated total before continuing.", "pricingRevision");
+  const items = submission.items.map((item) => canonicalizeItem(item, filesByItemId[item.id] ?? { artwork: null, v5c: null }, catalog));
   const customer = { ...submission.customer, billingAddress: submission.customer.billingSameAsDelivery ? submission.customer.deliveryAddress : submission.customer.billingAddress };
   const subtotalPence = items.reduce((total, item) => total + item.lineTotalPence, 0);
   return { items, customer, orderNotes: submission.orderNotes, subtotalPence, deliveryPence: 0, totalPence: subtotalPence };

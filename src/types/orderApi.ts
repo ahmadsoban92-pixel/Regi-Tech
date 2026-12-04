@@ -7,6 +7,8 @@ export type CheckoutSubmission = {
   items: Array<CartItem & { v5cUploadId?: string; artworkUploadId?: string }>;
   customer: CustomerDetails;
   orderNotes: string;
+  pricingRevision?: number;
+  promotionCode?: string;
 };
 
 export type CheckoutSessionData = {

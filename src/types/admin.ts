@@ -57,6 +57,7 @@ export type AdminOrder = {
   subtotalPence: number;
   deliveryPence: number;
   discountPence: number;
+  appliedPromotionCode?: string | null;
   totalPence: number;
   currency: "gbp";
   orderNotes: string;

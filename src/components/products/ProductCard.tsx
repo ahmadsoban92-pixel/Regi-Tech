@@ -2,6 +2,9 @@ import Link from "next/link";
 import type { Product } from "@/types/content";
 import processContent from "@/content/manufacturing-process.json";
 import { ProductGallery } from "./ProductGallery";
+import { useOrderFlow } from "@/components/order/OrderFlowProvider";
+import { formatPrice } from "@/lib/orderPricing";
+import { pricePence } from "@/lib/pricingCatalog";
 
 type ProductCardProps = {
   product: Product;
@@ -10,6 +13,7 @@ type ProductCardProps = {
 };
 
 export function ProductCard({ product, eager = false, onOpenProcess }: ProductCardProps) {
+  const { pricing } = useOrderFlow();
   return (
     <article className="panel motion-card flex h-full flex-col overflow-hidden">
       <ProductGallery eager={eager} gallery={product.gallery} image={product.image} name={product.name} />
@@ -21,7 +25,7 @@ export function ProductCard({ product, eager = false, onOpenProcess }: ProductCa
         <p className="mt-3 min-h-[4.4rem] text-sm leading-6 text-[var(--label)]">{product.description}</p>
         <div className="mt-auto flex items-end justify-between pt-5">
           <span className="text-sm text-[var(--muted)]">From</span>
-          <strong className="text-xl text-[var(--foreground)]">{product.price}</strong>
+          <strong className="text-xl text-[var(--foreground)]">{formatPrice(pricePence(pricing, `base:${product.id}`) / 100)}</strong>
         </div>
         <div className={`mt-4 grid gap-2 ${product.processStoryId ? "sm:grid-cols-2" : ""}`}>
           {product.processStoryId ? (

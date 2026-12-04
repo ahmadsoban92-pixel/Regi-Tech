@@ -25,9 +25,9 @@ function itemDetails(item: CartItem) {
 }
 
 export function CartDrawer() {
-  const { beginNewPlate, cartOpen, editCartItem, items, removeCartItem, setCartOpen, setItemQuantity } = useOrderFlow();
+  const { beginNewPlate, cartOpen, editCartItem, items, removeCartItem, setCartOpen, setItemQuantity, pricing, pricesChanged } = useOrderFlow();
   const reduceMotion = useReducedMotion();
-  const total = getCartTotal(items);
+  const total = getCartTotal(items, pricing);
 
   return (
     <AnimatePresence initial={false}>
@@ -36,9 +36,10 @@ export function CartDrawer() {
           <button aria-label="Close cart" className="absolute inset-0 h-full w-full cursor-default" onClick={() => setCartOpen(false)} type="button" />
           <m.aside animate={{ x: 0 }} className="absolute inset-y-0 right-0 flex w-full max-w-[500px] flex-col border-l border-[var(--line)] bg-[var(--background)] shadow-2xl" exit={{ x: reduceMotion ? 0 : "100%" }} initial={reduceMotion ? false : { x: "100%" }} transition={{ duration: reduceMotion ? 0 : 0.28, ease: [0.22, 1, 0.36, 1] }}>
             <header className="flex min-h-16 items-center justify-between border-b border-[var(--line)] px-5"><h2 className="flex items-center gap-2 text-xl font-semibold"><ShoppingBag aria-hidden size={20} />{content.title}</h2><button aria-label="Close cart" className="grid size-10 place-items-center rounded-md hover:bg-[var(--surface)]" onClick={() => setCartOpen(false)} type="button"><X aria-hidden size={20} /></button></header>
+            {pricesChanged ? <p className="border-b border-[var(--line)] bg-[var(--accent-soft)] px-5 py-3 text-xs" role="status">Prices have been updated. Review your current total before payment.</p> : null}
             <div className="flex-1 space-y-3 overflow-y-auto p-5">
               {items.length ? items.map((item) => {
-                const lineTotal = getOrderTotal(item.config) * item.quantity;
+                const lineTotal = getOrderTotal(item.config, pricing) * item.quantity;
                 return (
                   <article className="panel p-3" key={item.id}>
                     <div className="flex gap-3"><div className="grid w-24 shrink-0 place-items-center rounded-md border border-[var(--line)] bg-[var(--surface-soft)] p-2"><PlatePreview compact config={item.config} /></div><div className="min-w-0 flex-1"><h3 className="font-semibold">{item.config.productName}</h3><p className="mt-1 font-mono text-xs">{item.config.registration || "YOUR REG"}</p><p className="mt-2 line-clamp-3 text-xs leading-5 text-[var(--muted)]">{itemDetails(item).join(" · ")}</p></div></div>

@@ -80,6 +80,7 @@ export type CartItem = {
   id: string;
   config: PlateConfiguration;
   quantity: number;
+  priceRevision?: number;
 };
 
 export type AddressDetails = {
