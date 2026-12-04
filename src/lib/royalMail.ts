@@ -55,6 +55,23 @@ function pounds(pence: number) {
 export function buildRoyalMailOrder(order: RoyalMailOrderSource, parcel: ParcelMeasurements) {
   const service = selectRoyalMailService(parcel);
   const [depthMm, heightMm, widthMm] = [parcel.lengthMm, parcel.widthMm, parcel.depthMm].sort((a, b) => a - b);
+  const item = buildRoyalMailImportOrder(order).items[0];
+  return {
+    items: [{
+      ...item,
+      packages: [{
+        weightInGrams: parcel.weightGrams,
+        packageFormatIdentifier: service.packageFormat,
+        dimensions: { heightInMms: heightMm, widthInMms: widthMm, depthInMms: depthMm },
+      }],
+      postageDetails: { serviceCode: service.code, serviceRegisterCode: "01" },
+      label: { includeLabelInResponse: false },
+    }],
+  };
+}
+
+/** Import recipient and order details only. Click & Drop staff apply postage later. */
+export function buildRoyalMailImportOrder(order: RoyalMailOrderSource) {
   const address = order.customer.deliveryAddress;
   if (!/^(united kingdom|uk|gb|great britain)$/i.test(address.country.trim())) {
     throw new Error("Royal Mail booking currently supports UK delivery addresses only.");
@@ -83,18 +100,11 @@ export function buildRoyalMailOrder(order: RoyalMailOrderSource, parcel: ParcelM
         ...(order.customer.email.trim() ? { emailAddress: order.customer.email.trim() } : {}),
         ...(order.customer.telephone.trim().length <= 25 && order.customer.telephone.trim() ? { phoneNumber: order.customer.telephone.trim() } : {}),
       },
-      packages: [{
-        weightInGrams: parcel.weightGrams,
-        packageFormatIdentifier: service.packageFormat,
-        dimensions: { heightInMms: heightMm, widthInMms: widthMm, depthInMms: depthMm },
-      }],
       orderDate: order.createdAt,
       subtotal: pounds(order.subtotalPence),
       shippingCostCharged: pounds(order.deliveryPence),
       total: pounds(order.totalPence),
       currencyCode: "GBP",
-      postageDetails: { serviceCode: service.code, serviceRegisterCode: "01" },
-      label: { includeLabelInResponse: false },
     }],
   };
 }

@@ -1,5 +1,6 @@
 import { sendError, sendSuccess } from "@/lib/apiResponse";
 import { scheduleEmailOutboxProcessing } from "@/lib/emailScheduling";
+import { scheduleRoyalMailImportProcessing } from "@/lib/royalMailImportScheduling";
 import { getStripeWebhookEnv, ServerConfigurationError } from "@/lib/env";
 import { getStripeClient } from "@/lib/stripeClient";
 import { applyStripeCheckoutEvent } from "@/services/order.service";
@@ -17,6 +18,7 @@ export async function POST(request: Request) {
     const session = event.data.object as { payment_status?: string };
     if (result.processed && (event.type === "checkout.session.async_payment_succeeded" || session.payment_status === "paid")) {
       scheduleEmailOutboxProcessing();
+      scheduleRoyalMailImportProcessing();
     }
     return sendSuccess(result, result.ignored ? "Event ignored." : "Event received.");
   } catch (error) {

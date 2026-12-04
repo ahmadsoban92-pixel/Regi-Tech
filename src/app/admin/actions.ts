@@ -6,7 +6,10 @@ import type { AdminActionState } from "@/lib/adminActionState";
 import { scheduleEmailOutboxProcessing } from "@/lib/emailScheduling";
 import { adminRepository } from "@/services/admin.service";
 import { requireAdmin } from "@/services/adminAuth.service";
-import { bookRoyalMailShipment, dispatchRoyalMailShipment, getRoyalMailShipment, recoverRoyalMailShipment } from "@/services/royalMailShipment.service";
+import { dispatchRoyalMailShipment, getRoyalMailShipment, recoverRoyalMailShipment } from "@/services/royalMailShipment.service";
+import { retryRoyalMailImport } from "@/services/royalMailImport.service";
+import { scheduleRoyalMailImportProcessing } from "@/lib/royalMailImportScheduling";
+import { isRoyalMailAutoImportEnabled } from "@/lib/env";
 
 const referenceSchema = z.string().trim().min(1).max(32);
 const controlsSchema = z.object({
@@ -15,13 +18,6 @@ const controlsSchema = z.object({
   verification: z.enum(["not_required", "pending", "approved", "rejected"]),
   carrier: z.string().trim().max(100),
   tracking: z.string().trim().max(120),
-});
-const parcelSchema = z.object({
-  reference: referenceSchema,
-  weightGrams: z.coerce.number().int().min(1).max(20000),
-  lengthMm: z.coerce.number().int().min(1),
-  widthMm: z.coerce.number().int().min(1),
-  depthMm: z.coerce.number().int().min(1),
 });
 
 function refreshOrder(reference: string) {
@@ -73,6 +69,23 @@ export async function addOrderNote(_state: AdminActionState, formData: FormData)
   }
 }
 
+export async function retryRoyalMailImportAction(_state: AdminActionState, formData: FormData): Promise<AdminActionState> {
+  const parsed = referenceSchema.safeParse(formData.get("reference"));
+  if (!parsed.success) return { success: false, message: "Invalid order reference." };
+  await requireAdmin();
+  if (!isRoyalMailAutoImportEnabled()) return { success: false, message: "Automatic Click & Drop import is paused." };
+  try {
+    const order = await adminRepository.getOrder(parsed.data);
+    if (!order) return { success: false, message: "Order not found." };
+    await retryRoyalMailImport(order.id);
+    scheduleRoyalMailImportProcessing();
+    refreshOrder(order.reference);
+    return { success: true, message: "Click & Drop import queued again. Check its status shortly." };
+  } catch (error) {
+    return { success: false, message: error instanceof Error ? error.message : "Unable to retry the import." };
+  }
+}
+
 export async function cancelAdminOrder(_state: AdminActionState, formData: FormData): Promise<AdminActionState> {
   const parsed = z.object({ reference: referenceSchema, reason: z.string().trim().min(3).max(500) }).safeParse(Object.fromEntries(formData));
   if (!parsed.success) return { success: false, message: "Enter a cancellation reason of at least three characters." };
@@ -86,22 +99,6 @@ export async function cancelAdminOrder(_state: AdminActionState, formData: FormD
     return { success: true, message: "Order cancelled. No Stripe refund was issued." };
   } catch (error) {
     return { success: false, message: error instanceof Error ? error.message : "Unable to cancel the order." };
-  }
-}
-
-export async function bookRoyalMailAction(_state: AdminActionState, formData: FormData): Promise<AdminActionState> {
-  const parsed = parcelSchema.safeParse(Object.fromEntries(formData));
-  if (!parsed.success) return { success: false, message: "Enter the actual packed weight and all three dimensions in grams and millimetres." };
-  const admin = await requireAdmin();
-  try {
-    const order = await adminRepository.getOrder(parsed.data.reference);
-    if (!order) return { success: false, message: "Order not found." };
-    await bookRoyalMailShipment(order, parsed.data, { userId: admin.userId, displayName: admin.displayName });
-    refreshOrder(order.reference);
-    return { success: true, message: "Royal Mail label booked. Print it before handing over the parcel." };
-  } catch (error) {
-    refreshOrder(parsed.data.reference);
-    return { success: false, message: error instanceof Error ? error.message : "Unable to book Royal Mail." };
   }
 }
 

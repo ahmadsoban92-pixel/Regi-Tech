@@ -1,20 +1,35 @@
 "use client";
 
 import { useActionState } from "react";
-import { bookRoyalMailAction, dispatchRoyalMailAction, recoverRoyalMailAction } from "@/app/admin/actions";
+import { dispatchRoyalMailAction, recoverRoyalMailAction, retryRoyalMailImportAction } from "@/app/admin/actions";
 import { initialAdminActionState } from "@/lib/adminActionState";
 import type { RoyalMailShipment } from "@/lib/royalMailWorkflow";
+import type { RoyalMailImport } from "@/services/royalMailImport.service";
 
 function Feedback({ success, message }: { success: boolean; message: string }) {
   return message ? <p aria-live="polite" className={`mt-3 text-xs ${success ? "text-emerald-700" : "text-red-600"}`}>{message}</p> : null;
 }
 
-export function AdminRoyalMailShipment({ reference, shipment, eligible, configured, plateCount }: {
-  reference: string; shipment: RoyalMailShipment | null; eligible: boolean; configured: boolean; plateCount: number;
+export function AdminRoyalMailShipment({ reference, shipment, importState, configured, enabled, paid }: {
+  reference: string; shipment: RoyalMailShipment | null; importState: RoyalMailImport | null; configured: boolean; enabled: boolean; paid: boolean;
 }) {
-  const [bookState, bookAction, bookPending] = useActionState(bookRoyalMailAction, initialAdminActionState);
   const [recoverState, recoverAction, recoverPending] = useActionState(recoverRoyalMailAction, initialAdminActionState);
   const [dispatchState, dispatchAction, dispatchPending] = useActionState(dispatchRoyalMailAction, initialAdminActionState);
+  const [retryState, retryAction, retryPending] = useActionState(retryRoyalMailImportAction, initialAdminActionState);
+  if (!shipment) return (
+    <section className="admin-card rounded-lg border border-[#e5e7eb] bg-white p-5">
+      <h2 className="font-semibold">Royal Mail Click &amp; Drop</h2>
+      {!configured ? <p className="mt-3 text-xs text-amber-700">Click &amp; Drop is not configured on this server. Arrange shipping manually.</p> : !enabled ? <p className="mt-3 text-xs text-amber-700">Automatic Click &amp; Drop import is paused. Arrange shipping manually until it is enabled.</p> :
+        importState?.status === "imported" ? <div className="mt-3 space-y-2 text-xs">
+          <p className="font-semibold text-emerald-700">Order imported into Click &amp; Drop{importState.externalOrderId ? ` (#${importState.externalOrderId})` : ""}.</p>
+          <p>In Click &amp; Drop, check the packed weight and size, choose the postage service, generate and print the label, then manifest the order.</p>
+          <p>After dispatch, add the tracking number and update fulfilment below so the customer receives the dispatch update.</p>
+          <p>If this order is cancelled, also remove or cancel its Click &amp; Drop order.</p>
+        </div> : importState?.status === "failed" ? <div className="mt-3 space-y-3 text-xs"><p className="text-red-700">Automatic import needs attention: {importState.lastError} Check this reference in Click &amp; Drop before retrying to avoid duplicates.</p><form action={retryAction}><input name="reference" type="hidden" value={reference} /><button className="admin-primary-action rounded-md border border-[#d1d5db] px-3 py-2 font-semibold disabled:opacity-60" disabled={retryPending} type="submit">{retryPending ? "Retrying…" : "Retry import"}</button><Feedback {...retryState} /></form></div> :
+          importState ? <p className="mt-3 text-xs text-[#2b2d31]/65">{importState.status === "processing" ? "Sending the paid order to Click & Drop…" : "Waiting to import the paid order into Click & Drop. It will retry automatically if needed."}</p> :
+          <p className="mt-3 text-xs text-[#2b2d31]/65">{paid ? "This earlier paid order was not imported automatically. Check Click & Drop by order reference before creating it manually." : "The order will be imported after payment is confirmed. No postage will be booked automatically."}</p>}
+    </section>
+  );
   return (
     <section className="admin-card rounded-lg border border-[#e5e7eb] bg-white p-5">
       <h2 className="font-semibold">Royal Mail shipping</h2>
@@ -25,16 +40,6 @@ export function AdminRoyalMailShipment({ reference, shipment, eligible, configur
         <p><span className="font-semibold">Packed parcel:</span> {shipment.weightGrams} g · {shipment.lengthMm} × {shipment.widthMm} × {shipment.depthMm} mm</p>
         {shipment.trackingNumber ? <p><span className="font-semibold">Tracking:</span> {shipment.trackingNumber}</p> : null}
       </div> : null}
-
-      {!shipment && configured ? eligible ? <form action={bookAction} className="mt-4 space-y-3" onSubmit={(event) => { if (!window.confirm("Create a Royal Mail label for this packed parcel? Check the weight and dimensions first.")) event.preventDefault(); }}>
-        <input name="reference" type="hidden" value={reference} />
-        <p className="text-xs text-[#2b2d31]/65">Plate-only estimate: {plateCount * 200} g. Weigh and measure the final packed parcel, including packaging.</p>
-        <label className="block text-xs font-medium">Packed weight (g)<input className="admin-light-field mt-1" min="1" max="20000" name="weightGrams" required type="number" /></label>
-        <div className="grid grid-cols-3 gap-2">{(["lengthMm", "widthMm", "depthMm"] as const).map((name) => <label className="block text-xs font-medium" key={name}>{name === "lengthMm" ? "Length" : name === "widthMm" ? "Width" : "Depth"} (mm)<input className="admin-light-field mt-1" min="1" name={name} required type="number" /></label>)}</div>
-        <p className="text-[0.6875rem] text-[#2b2d31]/55">Up to 750 g and strictly under 300 × 220 × 20 mm uses Tracked 48 LBT; otherwise Tracked 48.</p>
-        <button className="admin-primary-action rounded-md bg-[var(--accent)] px-3 py-2 text-xs font-semibold text-[#111] disabled:opacity-60" disabled={bookPending} type="submit">{bookPending ? "Booking…" : "Create Royal Mail label"}</button>
-        <Feedback {...bookState} />
-      </form> : <p className="mt-3 text-xs text-[#2b2d31]/60">Available when the order is paid, verified, and in production.</p> : null}
 
       {shipment?.status === "reserved" && configured ? <form action={recoverAction} className="mt-4"><input name="reference" type="hidden" value={reference} /><p className="mb-3 text-xs text-amber-700">Check this order reference in Click &amp; Drop. Recovery looks up the existing booking and never creates a second one.</p><button className="admin-primary-action rounded-md border border-[#d1d5db] px-3 py-2 text-xs font-semibold disabled:opacity-60" disabled={recoverPending} type="submit">{recoverPending ? "Checking…" : "Recover booking"}</button><Feedback {...recoverState} /></form> : null}
 

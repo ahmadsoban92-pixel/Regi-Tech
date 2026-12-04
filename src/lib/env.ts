@@ -83,6 +83,16 @@ export function getRoyalMailServerEnv() {
   return requireServerValues(values, { apiKey: "ROYAL_MAIL_CLICK_DROP_API_KEY" });
 }
 
+export function isRoyalMailAutoImportEnabled() {
+  return process.env.ROYAL_MAIL_AUTO_IMPORT_ENABLED === "true";
+}
+
+export function getRoyalMailWorkerSecret() {
+  const secret = process.env.ROYAL_MAIL_WORKER_SECRET ?? "";
+  if (secret.length < 32) throw new ServerConfigurationError(["ROYAL_MAIL_WORKER_SECRET"]);
+  return secret;
+}
+
 export function getRateLimitEnv() {
   const values = { rateLimitHmacKey: process.env.RATE_LIMIT_HMAC_KEY?.trim() ?? "" };
   return requireServerValues(values, { rateLimitHmacKey: "RATE_LIMIT_HMAC_KEY" });

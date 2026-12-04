@@ -596,6 +596,54 @@ export type Database = {
           },
         ]
       }
+      royal_mail_order_imports: {
+        Row: {
+          order_id: string
+          status: string
+          external_order_id: number | null
+          attempt_count: number
+          claim_token: string | null
+          next_attempt_at: string
+          processing_started_at: string | null
+          last_error: string
+          imported_at: string | null
+          created_at: string
+          updated_at: string
+        }
+        Insert: {
+          order_id: string
+          status?: string
+          external_order_id?: number | null
+          attempt_count?: number
+          claim_token?: string | null
+          next_attempt_at?: string
+          processing_started_at?: string | null
+          last_error?: string
+          imported_at?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          order_id?: string
+          status?: string
+          external_order_id?: number | null
+          attempt_count?: number
+          claim_token?: string | null
+          next_attempt_at?: string
+          processing_started_at?: string | null
+          last_error?: string
+          imported_at?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Relationships: [{
+          foreignKeyName: "royal_mail_order_imports_order_id_fkey"
+          columns: ["order_id"]
+          isOneToOne: true
+          referencedRelation: "orders"
+          referencedColumns: ["id"]
+        }]
+      }
       royal_mail_shipments: {
         Row: {
           order_id: string
@@ -682,6 +730,10 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      claim_royal_mail_order_imports: { Args: { p_limit?: number }; Returns: Json }
+      complete_royal_mail_order_import: { Args: { p_order_id: string; p_claim_token: string; p_external_order_id: number }; Returns: boolean }
+      fail_royal_mail_order_import: { Args: { p_order_id: string; p_claim_token: string; p_error: string; p_permanent?: boolean }; Returns: boolean }
+      retry_royal_mail_order_import: { Args: { p_order_id: string }; Returns: boolean }
       publish_pricing: { Args: { p_actor_id: string; p_expected_revision: number; p_expected_updated_at: string }; Returns: number }
       reserve_promotion_use: { Args: { p_promotion_id: string; p_email: string; p_order_id: string; p_expires_at: string }; Returns: boolean }
       finish_promotion_use: { Args: { p_order_id: string; p_paid: boolean; p_session_id?: string | null }; Returns: undefined }

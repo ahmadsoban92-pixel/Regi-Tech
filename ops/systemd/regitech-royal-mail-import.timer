@@ -1,0 +1,13 @@
+[Unit]
+Description=Retry Click & Drop imports every minute
+
+[Timer]
+OnBootSec=2min
+OnUnitActiveSec=1min
+AccuracySec=10s
+RandomizedDelaySec=5s
+Persistent=true
+Unit=regitech-royal-mail-import.service
+
+[Install]
+WantedBy=timers.target

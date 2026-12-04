@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildRoyalMailOrder, selectRoyalMailService, parseRoyalMailCreatedOrder, assertRoyalMailBookingAllowed } from "./royalMail";
+import { buildRoyalMailImportOrder, buildRoyalMailOrder, selectRoyalMailService, parseRoyalMailCreatedOrder, assertRoyalMailBookingAllowed } from "./royalMail";
 
 describe("Royal Mail service selection", () => {
   it("chooses Tracked 48 LBT only for a measured large letter of up to 750 g", () => {
@@ -42,6 +42,16 @@ describe("Royal Mail order mapping", () => {
       }],
     });
     expect(JSON.stringify(payload)).not.toContain("billing");
+  });
+
+  it("imports a paid order for staff review without choosing postage or creating a label", () => {
+    const payload = buildRoyalMailImportOrder(order);
+    expect(payload.items[0]).toMatchObject({
+      orderReference: "RT-12345", recipient: { address: { postcode: "LS1 1AA" } },
+    });
+    expect(payload.items[0]).not.toHaveProperty("packages");
+    expect(payload.items[0]).not.toHaveProperty("postageDetails");
+    expect(payload.items[0]).not.toHaveProperty("label");
   });
 
   it("rejects a non-UK delivery address", () => {
