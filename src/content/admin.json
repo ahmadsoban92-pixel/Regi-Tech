@@ -104,7 +104,7 @@
     "confirming": "Confirming…",
     "invalid": "This invitation link has expired or is invalid. Ask an owner to send a new one.",
     "passwordTitle": "Create your password",
-    "passwordDescription": "Choose a password of at least 12 characters for your admin account.",
+    "passwordDescription": "Choose a password of at least 8 characters, including an uppercase letter and a number, for your admin account.",
     "password": "New password",
     "confirmPassword": "Confirm password",
     "savePassword": "Set password",

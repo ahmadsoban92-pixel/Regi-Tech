@@ -40,11 +40,11 @@ export function SetAdminPasswordForm() {
     <form action={action} className="mt-6 space-y-4">
       <label className="block text-sm font-medium text-white">
         {adminContent.invitation.password}
-        <input autoComplete="new-password" className="admin-dark-field mt-1" minLength={12} name="password" required type="password" />
+        <input autoComplete="new-password" className="admin-dark-field mt-1" minLength={8} pattern="(?=.*[A-Z])(?=.*[0-9]).{8,}" title="Use at least 8 characters, including an uppercase letter and a number." name="password" required type="password" />
       </label>
       <label className="block text-sm font-medium text-white">
         {adminContent.invitation.confirmPassword}
-        <input autoComplete="new-password" className="admin-dark-field mt-1" minLength={12} name="confirmPassword" required type="password" />
+        <input autoComplete="new-password" className="admin-dark-field mt-1" minLength={8} name="confirmPassword" required type="password" />
       </label>
       <button className="admin-primary-action w-full rounded-md bg-[var(--accent)] px-4 py-3 font-semibold text-[#111] disabled:opacity-60" disabled={pending} type="submit">
         {pending ? adminContent.invitation.savingPassword : adminContent.invitation.savePassword}
