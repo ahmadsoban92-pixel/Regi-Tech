@@ -4,6 +4,23 @@
   "body": "Find the details you need before ordering.",
   "items": [
     {
+      "question": "How do I drill and fit my new number plate?",
+      "answer": [
+        { "type": "paragraph", "text": "Take care when drilling to help prevent the plate from cracking:" },
+        {
+          "type": "list",
+          "items": [
+            { "parts": [{ "text": "Mark the holes. ", "strong": true }, { "text": "Mark where the screws will go. You can use your old plate as a template if its holes line up with your bike’s mounting points." }] },
+            { "parts": [{ "text": "Choose the right drill bit. ", "strong": true }, { "text": "Use a bit designed for the plate material. Avoid wood drill bits, which can catch and crack the plate." }] },
+            { "parts": [{ "text": "Support the plate. ", "strong": true }, { "text": "Secure it on a flat work surface with a scrap board underneath, and wear safety glasses." }] },
+            { "parts": [{ "text": "Drill slowly. ", "strong": true }, { "text": "Set the drill to a low speed and use light pressure. Let the bit do the work." }] },
+            { "parts": [{ "text": "Fit the plate. ", "strong": true }, { "text": "Tighten the screws until they are snug, without overtightening." }] }
+          ]
+        },
+        { "type": "paragraph", "parts": [{ "text": "Prefer not to drill? ", "strong": true }, { "text": "If your bike has a suitable flat mounting surface, you can use our 3M VHB adhesive tape. Clean and dry both surfaces, apply the tape where the plate makes full contact with the mount, then press the plate firmly into place." }] }
+      ]
+    },
+    {
       "question": "What’s the Difference Between Our Hand-Crafted and 2D Printed Plates?",
       "answer": [
         { "type": "paragraph", "text": "Both our Hand-Crafted and 2D Printed plates are made using quality materials and production processes. The main differences lie in their production methods and the appearance of the finished plates." },
