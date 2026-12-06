@@ -1,37 +1,26 @@
 import Image from "next/image";
 import content from "@/content/home.json";
-import { PlatePreview } from "@/components/order/PlatePreview";
 import { ButtonLink } from "@/components/ui/ButtonLink";
-import { createDefaultConfiguration } from "@/lib/productCatalog";
-import type { PlateConfiguration } from "@/types/order";
 
-const showcasePlate: PlateConfiguration = {
-  ...createDefaultConfiguration("hand-crafted-show-plate", "AB76 BCD"),
-  size: "6×8″",
-  innerBorder: "Black",
-};
+const showcaseImages = [
+  { src: "/assets/product-photos/final/handcrafted/6x8.jpg", alt: "Complete hand-crafted motorcycle plate with black border", label: "Hand Crafted" },
+  { src: "/assets/product-photos/final/crystal-3d/5x7.jpg", alt: "Complete Crystal 3D motorcycle plate", label: "Crystal 3D" },
+  { src: "/assets/product-photos/final/black-4d/4x6.jpg", alt: "Complete Black 4D motorcycle plate", label: "Black 4D" },
+];
 
 export function CraftSection() {
   return (
     <section className="border-y border-[var(--line)] bg-[var(--background-deep)] py-16 md:py-24">
       <div className="site-container grid items-start gap-10 lg:grid-cols-[1.1fr_0.9fr] lg:gap-9">
-        <div className="grid min-w-0 grid-cols-2 gap-3 overflow-hidden sm:gap-4">
-          <div className="panel col-span-2 p-4 sm:p-8">
-            <span className="sr-only">Hand-crafted AB76 BCD motorcycle plate</span>
-            <PlatePreview config={showcasePlate} fluid />
-          </div>
-          <div className="panel relative aspect-square overflow-hidden">
-            <span className="sr-only">Close-up of AB76 BCD plate lettering</span>
-            <div className="absolute -left-[64%] -top-[48%] w-[230%]">
-              <PlatePreview config={showcasePlate} fluid />
-            </div>
-          </div>
-          <div className="panel relative aspect-square overflow-hidden">
-            <span className="sr-only">Close-up of the hand-crafted plate edge</span>
-            <div className="absolute -left-[18%] -top-[14%] w-[255%]">
-              <PlatePreview config={showcasePlate} fluid />
-            </div>
-          </div>
+        <div className="grid min-w-0 grid-cols-2 gap-3 sm:gap-4">
+          {showcaseImages.map((photo, index) => (
+            <figure className={`panel min-w-0 overflow-hidden ${index === 0 ? "col-span-2" : ""}`} key={photo.src}>
+              <div className="relative aspect-[4/3] w-full bg-[var(--surface-soft)]">
+                <Image alt={photo.alt} className="object-contain" fill sizes={index === 0 ? "(min-width: 1024px) 55vw, 100vw" : "(min-width: 1024px) 28vw, 50vw"} src={photo.src} />
+              </div>
+              <figcaption className="px-3 py-2 text-xs font-semibold sm:px-4 sm:text-sm">{photo.label}</figcaption>
+            </figure>
+          ))}
         </div>
         <div>
           <p className="eyebrow">{content.craftEyebrow}</p>
@@ -47,7 +36,7 @@ export function CraftSection() {
               </div>
             ))}
           </div>
-          <ButtonLink className="mt-8" href="/our-plates#hand-crafted-show-plate">{content.craftCta}</ButtonLink>
+          <ButtonLink className="mt-8" href="/our-plates">{content.craftCta}</ButtonLink>
         </div>
       </div>
     </section>

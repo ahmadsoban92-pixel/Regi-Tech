@@ -130,15 +130,15 @@ export function PlateConfigurator({ productId, startFresh = false }: { productId
   const lastStep = stepIndex === rule.steps.length - 1;
 
   return (
-    <div className="site-container py-10 sm:py-14">
+    <div className="site-container min-w-0 overflow-x-clip py-10 sm:py-14">
       <ConfiguratorIntro config={config} onStepChange={changeStep} stepIndex={stepIndex} steps={rule.steps} />
       <ConfiguratorPreview config={config} onChange={update} />
-      <form className="mt-8 grid items-start gap-6 lg:grid-cols-[minmax(0,1.55fr)_minmax(280px,0.95fr)]" onSubmit={(event) => event.preventDefault()}>
-        <section className="panel p-5 sm:p-7">
+      <form className="mt-8 grid min-w-0 grid-cols-[minmax(0,1fr)] items-start gap-6 lg:grid-cols-[minmax(0,1.55fr)_minmax(280px,0.95fr)]" onSubmit={(event) => event.preventDefault()}>
+        <section className="panel min-w-0 p-5 sm:p-7">
           <h2 className="text-lg font-semibold">{content.stepLabels[currentStep]}</h2>
           <p className="mt-1 text-sm text-[var(--muted)]">Step {stepIndex + 1} of {rule.steps.length}</p>
           <AnimatePresence initial={false} mode="wait">
-            <m.div animate={{ opacity: 1, x: 0 }} className="mt-6" exit={{ opacity: reduceMotion ? 1 : 0, x: reduceMotion ? 0 : direction * -8 }} initial={reduceMotion ? false : { opacity: 0, x: direction * 10 }} key={currentStep} transition={{ duration: reduceMotion ? 0 : 0.22, ease: [0.22, 1, 0.36, 1] }}>
+            <m.div animate={{ opacity: 1, x: 0 }} className="mt-6 min-w-0" exit={{ opacity: reduceMotion ? 1 : 0, x: reduceMotion ? 0 : direction * -8 }} initial={reduceMotion ? false : { opacity: 0, x: direction * 10 }} key={currentStep} transition={{ duration: reduceMotion ? 0 : 0.22, ease: [0.22, 1, 0.36, 1] }}>
               {stepComponents[currentStep]}
             </m.div>
           </AnimatePresence>

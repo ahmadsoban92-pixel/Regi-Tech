@@ -8,12 +8,12 @@ export function PriceSummary({ config, compact = false, quantity = 1 }: { config
   const total = getOrderTotal(config, pricing) * quantity;
 
   return (
-    <aside className="panel p-5">
+    <aside className="panel min-w-0 p-5">
       <h2 className="text-sm font-semibold">Price summary</h2>
       <dl className={`${compact ? "mt-3" : "mt-4"} space-y-2 text-xs text-[var(--muted)] sm:text-sm`}>
         {lines.map((line) => (
           <div className="flex items-start justify-between gap-4" key={line.label}>
-            <dt>{line.label}</dt>
+            <dt className="min-w-0 break-words">{line.label}</dt>
             <dd className="shrink-0 text-[var(--foreground)]">{formatPrice(line.amount * quantity)}</dd>
           </div>
         ))}

@@ -17,4 +17,12 @@ describe("contactSubmissionSchema", () => {
     const result = contactSubmissionSchema.parse({ name: "Alex", email: "alex@example.com", reference: "", message: "Hello", website: "spam.example" });
     expect(result.website).toBe("spam.example");
   });
+
+  it("catches the misspelled Hotmail address that misdirected a reply", () => {
+    const values = { name: "Alex", email: "alex@hotmai.com", reference: "", message: "Hello", website: "" };
+    const invalid = contactSubmissionSchema.safeParse(values);
+    expect(invalid.success).toBe(false);
+    if (!invalid.success) expect(invalid.error.flatten().fieldErrors.email?.[0]).toContain("@hotmail.com");
+    expect(contactSubmissionSchema.safeParse({ ...values, email: "alex@hotmail.com" }).success).toBe(true);
+  });
 });
