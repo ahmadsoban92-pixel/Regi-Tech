@@ -92,7 +92,7 @@ export function PlatePreview({ compact = false, config, fluid = false, onLogoPos
 
   return (
     <div
-      className={`plate-canvas ${singleLine ? "plate-canvas-landscape" : "plate-canvas-stacked"} ${outerMaterialClass} relative mx-auto w-full overflow-hidden ${compact ? "max-w-[155px]" : fluid ? "max-w-none" : "max-w-[527px]"}`}
+      className={`plate-canvas ${singleLine ? "plate-canvas-landscape" : "plate-canvas-stacked"} ${outerMaterialClass} relative mx-auto w-full touch-pan-y select-none overflow-hidden ${compact ? "max-w-[155px]" : fluid ? "max-w-none" : "max-w-[527px]"}`}
       ref={plateRef}
       style={plateStyle}
     >

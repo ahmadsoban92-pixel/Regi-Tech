@@ -70,11 +70,14 @@
 html {
   scroll-behavior: smooth;
   background: var(--background);
+  overflow-x: clip;
+  overscroll-behavior-x: none;
 }
 
 body {
   margin: 0;
   background: var(--background);
+  overflow-x: clip;
   color: var(--foreground);
   font-family: "Montserrat", Arial, sans-serif;
   font-size: 14px;

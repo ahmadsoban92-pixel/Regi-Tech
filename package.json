@@ -8,7 +8,8 @@
     "build": "next build --webpack",
     "start": "next start",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "test:responsive": "pnpm build && node tests/responsive/run.mjs"
   },
   "dependencies": {
     "@fontsource/inter": "5.3.0",
@@ -31,6 +32,7 @@
     "zod": "latest"
   },
   "devDependencies": {
+    "@playwright/test": "1.65.2",
     "@tailwindcss/postcss": "latest",
     "@types/node": "latest",
     "@types/nodemailer": "8.0.2",

@@ -11,7 +11,7 @@ export function ConfiguratorIntro({ config, steps, stepIndex, onStepChange }: { 
         <div className="flex flex-wrap items-center gap-3"><h1 className="page-heading">{config.productName}</h1><span className="rounded bg-[var(--surface)] px-2 py-1 text-xs text-[var(--label)]">{config.badge}</span></div>
         <Link className="secondary-button min-h-8 py-1 text-xs" href="/our-plates">{content.changeStyle}</Link>
       </div>
-      <div aria-label="Configuration steps" className="hide-scrollbar mt-6 flex gap-2 overflow-x-auto pb-2">
+      <div aria-label="Configuration steps" className="hide-scrollbar mt-6 flex gap-2 overscroll-x-contain overflow-x-auto pb-2">
         {steps.map((stepKey, index) => {
           const number = index + 1;
           const label = content.stepLabels[stepKey];
