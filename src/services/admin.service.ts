@@ -10,6 +10,7 @@ type OrderRow = {
   reference: string;
   created_at: string;
   payment_status: string;
+  archived_at?: string | null;
   verification_status: string;
   fulfilment_status: string;
   customer: unknown;
@@ -26,7 +27,7 @@ type OrderRow = {
   tracking_reference: string;
 };
 
-const ORDER_SELECT = "id,reference,created_at,payment_status,verification_status,fulfilment_status,customer,delivery_address,billing_address,subtotal_pence,delivery_pence,discount_pence,total_pence,currency,order_notes,carrier,tracking_reference,applied_promotion_code";
+const ORDER_SELECT = "id,reference,created_at,payment_status,archived_at,verification_status,fulfilment_status,customer,delivery_address,billing_address,subtotal_pence,delivery_pence,discount_pence,total_pence,currency,order_notes,carrier,tracking_reference,applied_promotion_code";
 
 function address(value: unknown): AddressDetails {
   const item = value as Partial<AddressDetails> | null;
@@ -132,6 +133,7 @@ async function mapOrders(rows: OrderRow[], detailed = false): Promise<AdminOrder
     reference: row.reference,
     createdAt: row.created_at,
     paymentStatus: row.payment_status as PaymentStatus,
+    archivedAt: row.archived_at ?? null,
     verificationStatus: row.verification_status as VerificationStatus,
     fulfilmentStatus: row.fulfilment_status as AdminOrder["fulfilmentStatus"],
     customer: customer(row),
@@ -171,7 +173,7 @@ export const adminRepository: AdminOrderRepository = {
       supabase.from("orders").select("id", { count: "exact", head: true }).eq("payment_status", "paid").in("fulfilment_status", ["new", "in_production"]),
       supabase.from("orders").select("id", { count: "exact", head: true }).eq("payment_status", "paid").eq("verification_status", "pending"),
       supabase.from("orders").select("total_pence").eq("payment_status", "paid"),
-      supabase.from("orders").select(ORDER_SELECT).order("created_at", { ascending: false }).limit(5),
+      supabase.from("orders").select(ORDER_SELECT).eq("payment_status", "paid").is("archived_at", null).order("created_at", { ascending: false }).limit(5),
     ]);
     if (total.error || fulfilment.error || verification.error || paid.error || latest.error) throw new Error("Unable to load the admin dashboard.");
     const metrics: AdminDashboardMetrics = {
@@ -236,6 +238,15 @@ export const adminRepository: AdminOrderRepository = {
     if (error) throw new Error("Unable to load the order.");
     if (!data) return null;
     return (await mapOrders([data as OrderRow], true))[0] ?? null;
+  },
+
+  async setExpiredOrderArchive(reference, archived, actor) {
+    const orderId = await findOrderId(reference);
+    const { data, error } = await getSupabaseAdmin().rpc("set_expired_order_archive", {
+      p_order_id: orderId, p_archive: archived, p_actor_id: actor.userId, p_actor_name: actor.displayName,
+    });
+    if (error || !data) throw new Error("Only expired orders can be archived or restored.");
+    return reload(reference);
   },
 
   async updateFulfilment(reference, status, actor, details = {}) {

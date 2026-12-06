@@ -7,7 +7,7 @@ import { getStripeClient } from "@/lib/stripeClient";
 import { getPaidSessionAmounts } from "@/lib/stripeDiscount";
 import { getSupabaseAdmin } from "@/lib/supabaseAdmin";
 import { getActivePricing } from "@/services/pricing.service";
-import { checkPromotion, finishPromotion, getPromotionByCode, PromotionUnavailableError, reservePromotion } from "@/services/promotions.service";
+import { checkPromotion, finishPromotion, getPromotionByCode, PromotionUnavailableError, replaceUnpaidPromotionCheckout, reservePromotion } from "@/services/promotions.service";
 import { getOrCreateStripeCustomer } from "@/services/stripeCustomer.service";
 import type { CheckoutSubmissionValues } from "@/lib/orderSchemas";
 import type { OrderConfirmationData, PaymentStatus, VerificationStatus } from "@/types/orderApi";
@@ -126,9 +126,13 @@ async function cleanupFailedOrder(orderId: string, uploads: Array<{ bucket: stri
   await supabase.from("orders").delete().eq("id", orderId);
 }
 
-export async function createCheckoutOrder(submission: CheckoutSubmissionValues, filesByItemId: Record<string, OrderItemFiles>, uploadSessionHash: string) {
+export async function createCheckoutOrder(submission: CheckoutSubmissionValues, filesByItemId: Record<string, OrderItemFiles>, uploadSessionHash: string, previousAccessCookie?: string) {
   const pricing = await getActivePricing();
   const canonical = canonicalizeCheckoutSubmission(submission, filesByItemId, pricing);
+  if (submission.promotionCode) {
+    await checkPromotion(submission.promotionCode, canonical.customer.email, canonical.subtotalPence, undefined, previousAccessCookie);
+    await replaceUnpaidPromotionCheckout(submission.promotionCode, canonical.customer.email, previousAccessCookie);
+  }
   const offer = submission.promotionCode ? await checkPromotion(submission.promotionCode, canonical.customer.email, canonical.subtotalPence) : null;
   const supabase = getSupabaseAdmin();
   const orderId = randomUUID();

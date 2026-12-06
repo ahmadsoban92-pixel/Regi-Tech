@@ -3,7 +3,7 @@ import Image from "next/image";
 import adminContent from "@/content/admin.json";
 import { AdminLoginForm } from "@/components/admin/AdminLoginForm";
 
-export const metadata: Metadata = { title: "Owner Admin" };
+export const metadata: Metadata = { title: "Owner Admin", robots: { index: false, follow: false } };
 
 export default function AdminLoginPage() {
   return (

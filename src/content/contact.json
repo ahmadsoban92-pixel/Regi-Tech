@@ -16,7 +16,7 @@
   },
   "submit": "Send message",
   "sending": "Sending…",
-  "sent": "Message received",
+  "sent": "Got your message! We’ll get back to you by email.",
   "note": "We store your message securely so our team can respond.",
   "errors": { "unavailable": "We could not send your message. Please use email or WhatsApp instead." }
 }

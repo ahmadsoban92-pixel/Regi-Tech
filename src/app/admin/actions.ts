@@ -69,6 +69,21 @@ export async function addOrderNote(_state: AdminActionState, formData: FormData)
   }
 }
 
+export async function setExpiredOrderArchiveAction(_state: AdminActionState, formData: FormData): Promise<AdminActionState> {
+  const parsed = z.object({ reference: referenceSchema, archived: z.enum(["true", "false"]) }).safeParse(Object.fromEntries(formData));
+  if (!parsed.success) return { success: false, message: "Invalid archive request." };
+  const admin = await requireAdmin();
+  try {
+    await adminRepository.setExpiredOrderArchive(parsed.data.reference, parsed.data.archived === "true", {
+      userId: admin.userId, displayName: admin.displayName,
+    });
+    refreshOrder(parsed.data.reference);
+    return { success: true, message: parsed.data.archived === "true" ? "Expired order archived." : "Expired order restored." };
+  } catch (error) {
+    return { success: false, message: error instanceof Error ? error.message : "Unable to update the archive." };
+  }
+}
+
 export async function retryRoyalMailImportAction(_state: AdminActionState, formData: FormData): Promise<AdminActionState> {
   const parsed = referenceSchema.safeParse(formData.get("reference"));
   if (!parsed.success) return { success: false, message: "Invalid order reference." };

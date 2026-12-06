@@ -28,7 +28,7 @@ export default async function AdminOrdersPage({ searchParams }: AdminOrdersPageP
     registration: first(params.registration),
     from: first(params.from),
     to: first(params.to),
-    payment: paymentValues.has(payment as PaymentStatus) ? payment as PaymentStatus : "all",
+    payment: payment === "archived" ? "archived" : payment === "all" ? "all" : paymentValues.has(payment as PaymentStatus) ? payment as PaymentStatus : "paid",
     fulfilment: fulfilmentValues.has(fulfilment as AdminFulfilmentStatus) ? fulfilment as AdminFulfilmentStatus : "all",
     verification: verificationValues.has(verification as VerificationStatus) ? verification as VerificationStatus : "all",
     page: pageNumber(first(params.page)),
@@ -38,6 +38,7 @@ export default async function AdminOrdersPage({ searchParams }: AdminOrdersPageP
   return (
     <div className="admin-page-enter mx-auto w-full max-w-[1280px] p-4 md:p-6">
       <div className="flex items-baseline gap-8"><h1 className="text-2xl font-bold">{adminContent.orders.title}</h1>{result.migrationRequired ? null : <p className="text-sm text-[#2b2d31]/55">{result.total} {result.total === 1 ? adminContent.orders.countSingular : adminContent.orders.countPlural}</p>}</div>
+      <p className="mt-2 text-sm text-[#2b2d31]/65">Paid orders appear first. Use Payment status to see pending, expired, or archived orders.</p>
       <div className="mt-6"><AdminOrderFilters filters={filters} /></div>
       <div className="mt-5">{result.migrationRequired ? <p className="rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900" role="alert">{adminContent.orders.databaseUpdateNeeded}</p> : <AdminOrdersTable orders={result.orders} />}</div>
       {result.totalPages > 1 ? <nav aria-label="Order pages" className="mt-4 flex items-center justify-end gap-3 text-sm"><Link aria-disabled={result.page === 1} className={`admin-secondary-action rounded border border-[#d6d8dc] px-3 py-2 ${result.page === 1 ? "pointer-events-none opacity-40" : ""}`} href={pageHref(Math.max(1, result.page - 1))}>Previous</Link><span>Page {result.page} of {result.totalPages}</span><Link aria-disabled={result.page === result.totalPages} className={`admin-secondary-action rounded border border-[#d6d8dc] px-3 py-2 ${result.page === result.totalPages ? "pointer-events-none opacity-40" : ""}`} href={pageHref(Math.min(result.totalPages, result.page + 1))}>Next</Link></nav> : null}

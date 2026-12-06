@@ -5,7 +5,7 @@ import { PageShell } from "@/components/layout/PageShell";
 import { ORDER_ACCESS_COOKIE, readOrderAccess } from "@/lib/orderAccess";
 import { getOrderConfirmationBySessionId } from "@/services/order.service";
 
-export const metadata: Metadata = { title: "Order Placed" };
+export const metadata: Metadata = { title: "Order Placed", robots: { index: false, follow: false } };
 
 export default async function OrderConfirmationPage({ searchParams }: { searchParams: Promise<{ session_id?: string }> }) {
   const { session_id: sessionId } = await searchParams;

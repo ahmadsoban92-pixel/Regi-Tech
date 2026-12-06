@@ -63,6 +63,7 @@ const orders: AdminOrder[] = [
     reference: "RT-1002",
     createdAt: "2026-10-05T12:30:00.000Z",
     paymentStatus: "paid",
+    archivedAt: null,
     verificationStatus: "pending",
     fulfilmentStatus: "new",
     customer: {
@@ -103,6 +104,7 @@ const orders: AdminOrder[] = [
     reference: "RT-1001",
     createdAt: "2026-10-04T09:15:00.000Z",
     paymentStatus: "paid",
+    archivedAt: null,
     verificationStatus: "not_required",
     fulfilmentStatus: "new",
     customer: {
@@ -169,7 +171,7 @@ function findFixture(reference: string) {
 
 export const adminFixtureRepository: AdminOrderRepository = {
   async getDashboard() {
-    const latestOrders = [...orders].sort((left, right) => right.createdAt.localeCompare(left.createdAt)).slice(0, 5).map(cloneOrder);
+    const latestOrders = orders.filter((order) => order.paymentStatus === "paid" && !order.archivedAt).sort((left, right) => right.createdAt.localeCompare(left.createdAt)).slice(0, 5).map(cloneOrder);
     return {
       metrics: {
         totalOrders: orders.length,
@@ -184,7 +186,7 @@ export const adminFixtureRepository: AdminOrderRepository = {
     const filtered = orders
       .filter((order) => matchesQuery(order, filters.query))
       .filter((order) => matchesDate(order.createdAt, filters.from, filters.to))
-      .filter((order) => filters.payment === "all" || order.paymentStatus === filters.payment)
+      .filter((order) => filters.payment === "archived" ? Boolean(order.archivedAt) : !order.archivedAt && (filters.payment === "all" || order.paymentStatus === filters.payment))
       .filter((order) => filters.fulfilment === "all" || order.fulfilmentStatus === filters.fulfilment)
       .sort((left, right) => right.createdAt.localeCompare(left.createdAt))
       .map(cloneOrder);
@@ -193,6 +195,12 @@ export const adminFixtureRepository: AdminOrderRepository = {
   async getOrder(reference: string) {
     const order = orders.find((item) => item.reference.toLocaleLowerCase("en-GB") === reference.toLocaleLowerCase("en-GB"));
     return order ? cloneOrder(order) : null;
+  },
+  async setExpiredOrderArchive(reference: string, archived: boolean) {
+    const order = findFixture(reference);
+    if (order.paymentStatus !== "expired") throw new Error("Only expired orders can be archived.");
+    order.archivedAt = archived ? new Date().toISOString() : null;
+    return cloneOrder(order);
   },
   async updateFulfilment(reference: string, status: AdminFulfilmentStatus) {
     return { ...cloneOrder(findFixture(reference)), fulfilmentStatus: status };

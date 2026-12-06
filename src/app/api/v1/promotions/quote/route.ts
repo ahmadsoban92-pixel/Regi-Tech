@@ -7,6 +7,7 @@ import { getRequestIdentifier } from "@/lib/request";
 import { checkPromotionQuoteRateLimit } from "@/lib/rateLimit";
 import { getActivePricing } from "@/services/pricing.service";
 import { checkPromotion, PromotionUnavailableError } from "@/services/promotions.service";
+import { ORDER_ACCESS_COOKIE } from "@/lib/orderAccess";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -29,7 +30,7 @@ export async function POST(request: NextRequest) {
     const pricing = await getActivePricing();
     if (pricing.revision !== input.data.pricingRevision) return sendError("Prices changed. Review the updated total.", 409);
     const subtotalPence = getCartTotalPence(input.data.items, pricing);
-    const result = await checkPromotion(input.data.code, input.data.email, subtotalPence);
+    const result = await checkPromotion(input.data.code, input.data.email, subtotalPence, undefined, request.cookies.get(ORDER_ACCESS_COOKIE)?.value);
     return sendSuccess({ revision: pricing.revision, code: result.promotion.code, subtotalPence, discountPence: result.discountPence, totalPence: result.totalPence }, "Code applied.");
   } catch (error) {
     if (error instanceof PromotionUnavailableError) return sendError(error.message, 400);

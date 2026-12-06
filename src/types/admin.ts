@@ -50,6 +50,7 @@ export type AdminOrder = {
   reference: string;
   createdAt: string;
   paymentStatus: PaymentStatus;
+  archivedAt: string | null;
   verificationStatus: VerificationStatus;
   fulfilmentStatus: AdminFulfilmentStatus;
   customer: AdminCustomer;
@@ -73,7 +74,7 @@ export type AdminOrderFilters = {
   registration: string;
   from: string;
   to: string;
-  payment: PaymentStatus | "all";
+  payment: PaymentStatus | "all" | "archived";
   fulfilment: AdminFulfilmentStatus | "all";
   verification: VerificationStatus | "all";
   page: number;
@@ -95,6 +96,7 @@ export type AdminOrderRepository = {
   getDashboard(): Promise<{ metrics: AdminDashboardMetrics; latestOrders: AdminOrder[] }>;
   listOrders(filters: AdminOrderFilters): Promise<AdminOrderList>;
   getOrder(reference: string): Promise<AdminOrder | null>;
+  setExpiredOrderArchive(reference: string, archived: boolean, actor: AdminActor): Promise<AdminOrder>;
   updateFulfilment(reference: string, status: AdminFulfilmentStatus, actor: AdminActor, details?: AdminFulfilmentDetails): Promise<AdminOrder>;
   updateVerification(reference: string, status: VerificationStatus, actor: AdminActor): Promise<AdminOrder>;
   saveCarrier(reference: string, carrier: string, trackingReference: string, actor: AdminActor): Promise<AdminOrder>;

@@ -46,7 +46,7 @@ export async function POST(request: NextRequest) {
       if (artwork && (artwork.cartItemId !== item.id || artwork.kind !== "artwork")) throw new OrderValidationError("An artwork upload is not associated with the correct cart line.");
       return [item.id, { artwork, v5c }];
     }));
-    const result = await createCheckoutOrder(submission, filesByItemId, uploadSessionHash);
+    const result = await createCheckoutOrder(submission, filesByItemId, uploadSessionHash, request.cookies.get(ORDER_ACCESS_COOKIE)?.value);
     const response = sendCreated({ reference: result.reference, checkoutUrl: result.checkoutUrl }, "Checkout session created.");
     response.cookies.set(ORDER_ACCESS_COOKIE, result.cookieValue, {
       httpOnly: true,

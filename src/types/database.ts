@@ -382,6 +382,7 @@ export type Database = {
       }
       orders: {
         Row: {
+          archived_at: string | null
           applied_promotion_id: string | null
           applied_promotion_code: string | null
           customer_email_normalized: string | null
@@ -419,6 +420,7 @@ export type Database = {
           verification_status: string
         }
         Insert: {
+          archived_at?: string | null
           applied_promotion_id?: string | null
           applied_promotion_code?: string | null
           additional_notes?: string
@@ -455,6 +457,7 @@ export type Database = {
           verification_status: string
         }
         Update: {
+          archived_at?: string | null
           applied_promotion_id?: string | null
           applied_promotion_code?: string | null
           additional_notes?: string
@@ -736,6 +739,8 @@ export type Database = {
       retry_royal_mail_order_import: { Args: { p_order_id: string }; Returns: boolean }
       publish_pricing: { Args: { p_actor_id: string; p_expected_revision: number; p_expected_updated_at: string }; Returns: number }
       reserve_promotion_use: { Args: { p_promotion_id: string; p_email: string; p_order_id: string; p_expires_at: string }; Returns: boolean }
+      supersede_unpaid_promotion_checkout: { Args: { p_order_id: string; p_session_id: string }; Returns: boolean }
+      set_expired_order_archive: { Args: { p_order_id: string; p_archive: boolean; p_actor_id: string; p_actor_name: string }; Returns: boolean }
       finish_promotion_use: { Args: { p_order_id: string; p_paid: boolean; p_session_id?: string | null }; Returns: undefined }
       admin_reserve_royal_mail_shipment: {
         Args: { p_order_id: string; p_service_code: string; p_weight_grams: number; p_length_mm: number; p_width_mm: number; p_depth_mm: number; p_actor_id: string }
@@ -792,9 +797,12 @@ export type Database = {
           p_page_size?: number
           p_payment_status?: string
           p_query?: string
+          p_registration?: string
           p_to?: string
+          p_verification_status?: string
         }
         Returns: {
+          archived_at: string | null
           billing_address: Json
           carrier: string
           created_at: string

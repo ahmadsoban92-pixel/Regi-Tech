@@ -1,6 +1,7 @@
 import "server-only";
 import { getStripeClient } from "@/lib/stripeClient";
 import { getSupabaseAdmin } from "@/lib/supabaseAdmin";
+import { readOrderAccess, verifyOrderAccessToken } from "@/lib/orderAccess";
 import { normalizeCustomerEmail } from "@/services/stripeCustomer.service";
 
 export type Promotion = {
@@ -27,7 +28,40 @@ export async function getPromotionByCode(code: string): Promise<Promotion | null
   return data as Promotion | null;
 }
 
-export async function checkPromotion(code: string, email: string, subtotalPence: number, orderId?: string) {
+async function replaceableReservation(promotionId: string, email: string, accessCookie?: string) {
+  if (!accessCookie) return null;
+  const normalized = normalizeCustomerEmail(email);
+  const { data: use, error } = await getSupabaseAdmin().from("promotion_uses")
+    .select("order_id,status").eq("promotion_id", promotionId).eq("normalized_email", normalized).maybeSingle();
+  if (error || use?.status !== "reserved") return null;
+  const { data: order, error: orderError } = await getSupabaseAdmin().from("orders")
+    .select("id,reference,payment_status,checkout_access_token_hash,stripe_checkout_session_id")
+    .eq("id", use.order_id).maybeSingle();
+  if (orderError || !order || !["pending_payment", "expired"].includes(order.payment_status)) return null;
+  const token = readOrderAccess(accessCookie, order.reference);
+  if (!token || !verifyOrderAccessToken(token, order.checkout_access_token_hash) || !order.stripe_checkout_session_id) return null;
+  return { orderId: order.id as string, sessionId: order.stripe_checkout_session_id as string };
+}
+
+export async function replaceUnpaidPromotionCheckout(code: string, email: string, accessCookie?: string) {
+  const promotion = await getPromotionByCode(code);
+  if (!promotion?.once_per_customer) return;
+  const reservation = await replaceableReservation(promotion.id, email, accessCookie);
+  if (!reservation) return;
+  const stripe = getStripeClient();
+  let session = await stripe.checkout.sessions.retrieve(reservation.sessionId);
+  if (session.status === "open") {
+    try { session = await stripe.checkout.sessions.expire(reservation.sessionId); }
+    catch { throw new PromotionUnavailableError(); }
+  }
+  if (session.status !== "expired") throw new PromotionUnavailableError();
+  const { data, error } = await getSupabaseAdmin().rpc("supersede_unpaid_promotion_checkout", {
+    p_order_id: reservation.orderId, p_session_id: reservation.sessionId,
+  });
+  if (error || !data) throw new PromotionUnavailableError();
+}
+
+export async function checkPromotion(code: string, email: string, subtotalPence: number, orderId?: string, accessCookie?: string) {
   const promotion = await getPromotionByCode(code);
   if (!promotion?.active || (promotion.expires_at && new Date(promotion.expires_at).getTime() <= Date.now())) throw new PromotionUnavailableError();
   if (promotion.minimum_pence && subtotalPence < promotion.minimum_pence) throw new PromotionUnavailableError();
@@ -44,7 +78,12 @@ export async function checkPromotion(code: string, email: string, subtotalPence:
     const { data, error } = await getSupabaseAdmin().from("promotion_uses")
       .select("order_id,status,expires_at").eq("promotion_id", promotion.id).eq("normalized_email", normalized).maybeSingle();
     if (error) throw new Error("Unable to confirm code eligibility.");
-    if (data && (data.status === "paid" || data.order_id !== orderId)) throw new PromotionUnavailableError();
+    if (data && (data.status === "paid" || data.order_id !== orderId)) {
+      const replaceable = await replaceableReservation(promotion.id, email, accessCookie);
+      if (!replaceable || replaceable.orderId !== data.order_id) throw new PromotionUnavailableError();
+      const session = await getStripeClient().checkout.sessions.retrieve(replaceable.sessionId);
+      if (session.status !== "open" && session.status !== "expired") throw new PromotionUnavailableError();
+    }
   }
   const discountPence = promotion.kind === "percent"
     ? Math.round(subtotalPence * promotion.value / 100)

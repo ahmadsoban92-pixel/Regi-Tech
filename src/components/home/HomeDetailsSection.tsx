@@ -8,7 +8,7 @@ export function HomeDetailsSection() {
     <section className="bg-[var(--light-panel)] py-16 text-[var(--foreground-on-light)] md:py-20">
       <div className="site-container grid items-center gap-10 md:grid-cols-2 md:gap-16">
         <div className="rounded-lg bg-[var(--foreground)] p-5">
-          <Image alt="Personalised AB76 BCD plate" className="h-auto w-full" height={600} src="/assets/regitech/plate-handcrafted.png" width={760} />
+          <Image alt="Crystal 3D motorcycle plate with raised lettering" className="h-auto w-full" height={1080} src="/assets/product-photos/final/crystal-3d/5x7.jpg" width={1448} />
         </div>
         <div>
           <h2 className="section-heading">{content.detailsTitle}</h2>
