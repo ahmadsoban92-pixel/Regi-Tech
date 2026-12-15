@@ -25,12 +25,14 @@ describe("Click & Drop API client", () => {
   it("treats Click & Drop's missing-reference response as an absent order", async () => {
     const fetcher = vi.fn(async () => Response.json([
       { code: "3", message: "Order with provided reference does not exist. Please verify that all references provided are URL encoded" },
+      { code: "1", message: "Some or all of provided ids and references are invalid. Please verify that all provided references are URL encoded" },
     ], { status: 400 }));
     await expect(createRoyalMailApi("secret-test-key", fetcher).findOrder("RT-123")).resolves.toBeNull();
   });
 
   it("does not create a new order after another Click & Drop lookup error", async () => {
     const fetcher = vi.fn(async () => Response.json([
+      { code: "3", message: "Order with provided reference does not exist. Please verify that all references provided are URL encoded" },
       { code: "4", message: "Incorrect reference or id" },
     ], { status: 400 }));
     await expect(createRoyalMailApi("secret-test-key", fetcher).findOrder("RT-123")).rejects.toThrow(/400/);

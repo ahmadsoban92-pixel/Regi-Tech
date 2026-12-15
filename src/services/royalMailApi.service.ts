@@ -42,14 +42,24 @@ export function createRoyalMailApi(apiKey: string, fetcher: typeof fetch = fetch
       if (response.status === 404) return null;
       if (response.status === 400) {
         // Click & Drop reports an absent order reference as a 400, not a 404.
-        // Only this specific response permits a new import; other 400s must stop.
+        // It also includes a generic invalid-identifiers summary alongside code 3.
+        // Only that exact pair permits a new import; other 400s must stop.
         const errors: unknown = await response.json();
-        if (Array.isArray(errors) && errors.length > 0 && errors.every((error) =>
-          error && typeof error === "object" &&
-          "code" in error && String(error.code) === "3" &&
-          "message" in error && typeof error.message === "string" &&
-          error.message.startsWith("Order with provided reference does not exist")
-        )) return null;
+        if (Array.isArray(errors) && errors.length > 0) {
+          const missingReference = errors.some((error) =>
+            error && typeof error === "object" &&
+            "code" in error && String(error.code) === "3" &&
+            "message" in error && typeof error.message === "string" &&
+            error.message.startsWith("Order with provided reference does not exist")
+          );
+          const onlyExpectedErrors = errors.every((error) =>
+            error && typeof error === "object" &&
+            "code" in error && "message" in error && typeof error.message === "string" &&
+            ((String(error.code) === "3" && error.message.startsWith("Order with provided reference does not exist")) ||
+              (String(error.code) === "1" && error.message.startsWith("Some or all of provided ids and references are invalid")))
+          );
+          if (missingReference && onlyExpectedErrors) return null;
+        }
       }
       if (!response.ok) throw new Error(`Royal Mail order lookup failed (${response.status}).`);
       return parseExistingOrder(await response.json(), reference);
