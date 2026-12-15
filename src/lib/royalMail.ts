@@ -10,12 +10,16 @@ export type RoyalMailOrderSource = {
     lastName: string;
     email: string;
     telephone: string;
-    deliveryAddress: { addressLine1: string; addressLine2: string; town: string; county: string; postcode: string; country: string };
+    deliveryAddress: RoyalMailAddress;
+    billingAddress?: RoyalMailAddress;
   };
   subtotalPence: number;
+  discountPence?: number;
   deliveryPence: number;
   totalPence: number;
 };
+
+type RoyalMailAddress = { addressLine1: string; addressLine2: string; town: string; county: string; postcode: string; country: string };
 
 export function assertRoyalMailBookingAllowed(order: { paymentStatus: string; verificationStatus: string; fulfilmentStatus: string }) {
   if (order.paymentStatus !== "paid" ||
@@ -73,35 +77,49 @@ export function buildRoyalMailOrder(order: RoyalMailOrderSource, parcel: ParcelM
 /** Import recipient and order details only. Click & Drop staff apply postage later. */
 export function buildRoyalMailImportOrder(order: RoyalMailOrderSource) {
   const address = order.customer.deliveryAddress;
-  if (!/^(united kingdom|uk|gb|great britain)$/i.test(address.country.trim())) {
-    throw new Error("Royal Mail booking currently supports UK delivery addresses only.");
+  const billingAddress = order.customer.billingAddress ?? address;
+  if (!order.reference || order.reference.length > 40) throw new Error("The order is missing a valid reference.");
+  for (const [kind, value] of [["delivery", address], ["billing", billingAddress]] as const) {
+    if (!/^(united kingdom|uk|gb|great britain)$/i.test(value.country.trim())) {
+      throw new Error(`Royal Mail currently supports UK ${kind} addresses only.`);
+    }
+    if (!value.addressLine1.trim() || !value.town.trim() || !value.postcode.trim()) {
+      throw new Error(`The order is missing a valid ${kind} address.`);
+    }
+    if ([value.addressLine1, value.addressLine2, value.town, value.county].some((part) => part.trim().length > 100) ||
+        value.postcode.trim().length > 20) {
+      throw new Error(`The ${kind} address exceeds Royal Mail's address limits.`);
+    }
   }
-  if (!order.reference || order.reference.length > 40 || !address.addressLine1.trim() || !address.town.trim() || !address.postcode.trim()) {
-    throw new Error("The order is missing a valid reference or delivery address.");
+  const discountedSubtotal = order.subtotalPence - (order.discountPence ?? 0);
+  if (!Number.isSafeInteger(discountedSubtotal) || discountedSubtotal < 0 || discountedSubtotal + order.deliveryPence !== order.totalPence) {
+    throw new Error("The paid order totals do not reconcile for Royal Mail.");
   }
-  if ([address.addressLine1, address.addressLine2, address.town, address.county].some((part) => part.trim().length > 100) ||
-      address.postcode.trim().length > 20) {
-    throw new Error("The delivery address exceeds Royal Mail's address limits. Correct it before booking.");
-  }
+  const fullName = `${order.customer.firstName} ${order.customer.lastName}`.trim();
+  const royalMailAddress = (value: RoyalMailAddress) => ({
+    fullName,
+    addressLine1: value.addressLine1.trim(),
+    ...(value.addressLine2.trim() ? { addressLine2: value.addressLine2.trim() } : {}),
+    city: value.town.trim(),
+    ...(value.county.trim() ? { county: value.county.trim() } : {}),
+    postcode: value.postcode.trim(),
+    countryCode: "GBR",
+  });
   return {
     items: [{
       orderReference: order.reference,
       isRecipientABusiness: false,
       recipient: {
-        address: {
-          fullName: `${order.customer.firstName} ${order.customer.lastName}`.trim(),
-          addressLine1: address.addressLine1.trim(),
-          ...(address.addressLine2.trim() ? { addressLine2: address.addressLine2.trim() } : {}),
-          city: address.town.trim(),
-          ...(address.county.trim() ? { county: address.county.trim() } : {}),
-          postcode: address.postcode.trim(),
-          countryCode: "GBR",
-        },
+        address: royalMailAddress(address),
         ...(order.customer.email.trim() ? { emailAddress: order.customer.email.trim() } : {}),
         ...(order.customer.telephone.trim().length <= 25 && order.customer.telephone.trim() ? { phoneNumber: order.customer.telephone.trim() } : {}),
       },
+      billing: {
+        address: royalMailAddress(billingAddress),
+        ...(order.customer.email.trim() ? { emailAddress: order.customer.email.trim() } : {}),
+      },
       orderDate: order.createdAt,
-      subtotal: pounds(order.subtotalPence),
+      subtotal: pounds(discountedSubtotal),
       shippingCostCharged: pounds(order.deliveryPence),
       total: pounds(order.totalPence),
       currencyCode: "GBP",

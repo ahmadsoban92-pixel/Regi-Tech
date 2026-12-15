@@ -15,9 +15,9 @@ const paidOrderSchema = z.object({
   id: z.string().uuid(), reference: z.string(), payment_status: z.literal("paid"),
   fulfilment_status: z.string(), created_at: z.string(),
   customer: z.object({ firstName: z.string(), lastName: z.string(), email: z.string(), telephone: z.string() }),
-  delivery_address: addressSchema,
+  delivery_address: addressSchema, billing_address: addressSchema,
   subtotal_pence: z.number().int().nonnegative(), delivery_pence: z.number().int().nonnegative(),
-  total_pence: z.number().int().nonnegative(),
+  discount_pence: z.number().int().nonnegative(), total_pence: z.number().int().nonnegative(),
 });
 
 export type RoyalMailImport = {
@@ -66,7 +66,7 @@ export async function processRoyalMailImports({ limit = 5 }: { limit?: number } 
     let permanent = false;
     try {
       const { data: rawOrder, error: orderError } = await db.from("orders")
-        .select("id,reference,payment_status,fulfilment_status,created_at,customer,delivery_address,subtotal_pence,delivery_pence,total_pence")
+        .select("id,reference,payment_status,fulfilment_status,created_at,customer,delivery_address,billing_address,subtotal_pence,delivery_pence,discount_pence,total_pence")
         .eq("id", claim.order_id).single();
       if (orderError) throw new Error("Unable to load the paid order.");
       const parsed = paidOrderSchema.safeParse(rawOrder);
@@ -77,14 +77,15 @@ export async function processRoyalMailImports({ limit = 5 }: { limit?: number } 
       const order = parsed.data;
       const source: RoyalMailOrderSource = {
         reference: order.reference, createdAt: order.created_at,
-        customer: { ...order.customer, deliveryAddress: order.delivery_address },
-        subtotalPence: order.subtotal_pence, deliveryPence: order.delivery_pence, totalPence: order.total_pence,
+        customer: { ...order.customer, deliveryAddress: order.delivery_address, billingAddress: order.billing_address },
+        subtotalPence: order.subtotal_pence, discountPence: order.discount_pence,
+        deliveryPence: order.delivery_pence, totalPence: order.total_pence,
       };
       let result;
       try {
         result = await importRoyalMailOrder(api, source);
       } catch (importError) {
-        if (importError instanceof Error && /delivery address|UK delivery|order reference/i.test(importError.message)) permanent = true;
+        if (importError instanceof Error && /delivery address|billing address|UK delivery|UK billing|order reference|totals do not reconcile/i.test(importError.message)) permanent = true;
         throw importError;
       }
       const { data: completed, error: completeError } = await db.rpc("complete_royal_mail_order_import", {

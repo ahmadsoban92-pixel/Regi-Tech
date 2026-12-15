@@ -35,5 +35,6 @@ describe("Click & Drop import", () => {
     expect(payload.items[0].postageDetails).toBeUndefined();
     expect(payload.items[0].label).toBeUndefined();
     expect(payload.items[0].recipient.address.postcode).toBe("LS1 1AA");
+    expect(payload.items[0].billing.address.postcode).toBe("LS1 1AA");
   });
 });

@@ -31,27 +31,45 @@ describe("Royal Mail order mapping", () => {
     subtotalPence: 2799, deliveryPence: 0, totalPence: 2799,
   };
 
-  it("maps a paid domestic order to the official API shape without exposing billing data", () => {
+  it("maps a paid domestic order to the official API shape with the required billing address", () => {
     const payload = buildRoyalMailOrder(order, { weightGrams: 220, lengthMm: 290, widthMm: 210, depthMm: 18 });
     expect(payload).toMatchObject({
       items: [{
         orderReference: "RT-12345", orderDate: order.createdAt, subtotal: 27.99, shippingCostCharged: 0, total: 27.99,
         recipient: { emailAddress: "alex@example.com", address: { fullName: "Alex Rider", addressLine1: "12 High Street", city: "Leeds", postcode: "LS1 1AA", countryCode: "GBR" } },
+        billing: { emailAddress: "alex@example.com", address: { fullName: "Alex Rider", addressLine1: "12 High Street", city: "Leeds", postcode: "LS1 1AA", countryCode: "GBR" } },
         packages: [{ weightInGrams: 220, packageFormatIdentifier: "largeLetter", dimensions: { heightInMms: 210, widthInMms: 290, depthInMms: 18 } }],
         postageDetails: { serviceCode: "TRS48", serviceRegisterCode: "01" },
       }],
     });
-    expect(JSON.stringify(payload)).not.toContain("billing");
   });
 
   it("imports a paid order for staff review without choosing postage or creating a label", () => {
     const payload = buildRoyalMailImportOrder(order);
     expect(payload.items[0]).toMatchObject({
       orderReference: "RT-12345", recipient: { address: { postcode: "LS1 1AA" } },
+      billing: { address: { postcode: "LS1 1AA" } },
     });
     expect(payload.items[0]).not.toHaveProperty("packages");
     expect(payload.items[0]).not.toHaveProperty("postageDetails");
     expect(payload.items[0]).not.toHaveProperty("label");
+  });
+
+  it("uses the paid merchandise amount and the actual billing address for a discounted order", () => {
+    const payload = buildRoyalMailImportOrder({
+      ...order,
+      customer: { ...order.customer, billingAddress: { ...order.customer.deliveryAddress, addressLine1: "8 Market Road" } },
+      subtotalPence: 3199, discountPence: 320, totalPence: 2879,
+    });
+    expect(payload.items[0]).toMatchObject({
+      subtotal: 28.79, shippingCostCharged: 0, total: 28.79,
+      recipient: { address: { addressLine1: "12 High Street" } },
+      billing: { address: { addressLine1: "8 Market Road" } },
+    });
+  });
+
+  it("rejects order totals that do not reconcile", () => {
+    expect(() => buildRoyalMailImportOrder({ ...order, subtotalPence: 3199, totalPence: 2879 })).toThrow(/reconcile/);
   });
 
   it("rejects a non-UK delivery address", () => {
