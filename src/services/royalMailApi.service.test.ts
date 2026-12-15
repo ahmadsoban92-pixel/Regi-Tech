@@ -22,6 +22,20 @@ describe("Click & Drop API client", () => {
     expect(String((fetcher as unknown as { mock: { calls: Array<[string]> } }).mock.calls[0][0])).toContain("/orders/%22RT-123%22");
   });
 
+  it("treats Click & Drop's missing-reference response as an absent order", async () => {
+    const fetcher = vi.fn(async () => Response.json([
+      { code: "3", message: "Order with provided reference does not exist. Please verify that all references provided are URL encoded" },
+    ], { status: 400 }));
+    await expect(createRoyalMailApi("secret-test-key", fetcher).findOrder("RT-123")).resolves.toBeNull();
+  });
+
+  it("does not create a new order after another Click & Drop lookup error", async () => {
+    const fetcher = vi.fn(async () => Response.json([
+      { code: "4", message: "Incorrect reference or id" },
+    ], { status: 400 }));
+    await expect(createRoyalMailApi("secret-test-key", fetcher).findOrder("RT-123")).rejects.toThrow(/400/);
+  });
+
   it("rejects a label response that is not a PDF", async () => {
     const fetcher = vi.fn(async () => new Response("not a label", { status: 200, headers: { "content-type": "application/pdf" } }));
     await expect(createRoyalMailApi("secret-test-key", fetcher).getLabel(14)).rejects.toThrow(/PDF/);

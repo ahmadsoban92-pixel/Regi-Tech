@@ -40,6 +40,17 @@ export function createRoyalMailApi(apiKey: string, fetcher: typeof fetch = fetch
       const path = `/orders/%22${encodeURIComponent(reference)}%22`;
       const response = await request(path);
       if (response.status === 404) return null;
+      if (response.status === 400) {
+        // Click & Drop reports an absent order reference as a 400, not a 404.
+        // Only this specific response permits a new import; other 400s must stop.
+        const errors: unknown = await response.json();
+        if (Array.isArray(errors) && errors.length > 0 && errors.every((error) =>
+          error && typeof error === "object" &&
+          "code" in error && String(error.code) === "3" &&
+          "message" in error && typeof error.message === "string" &&
+          error.message.startsWith("Order with provided reference does not exist")
+        )) return null;
+      }
       if (!response.ok) throw new Error(`Royal Mail order lookup failed (${response.status}).`);
       return parseExistingOrder(await response.json(), reference);
     },
