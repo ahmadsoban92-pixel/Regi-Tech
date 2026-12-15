@@ -26,6 +26,7 @@ export function createEmailTransportOptions(env: EmailServerEnv): SMTPPool.Optio
     port: env.port,
     secure: env.secure,
     requireTLS: !env.secure,
+    name: "regitech.co.uk",
     pool: true,
     maxConnections: 2,
     maxMessages: 25,

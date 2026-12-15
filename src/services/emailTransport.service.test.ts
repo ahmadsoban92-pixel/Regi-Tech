@@ -100,6 +100,7 @@ describe("email transport", () => {
       host: "mail.regitech.co.uk",
       port: 465,
       secure: true,
+      name: "regitech.co.uk",
       pool: true,
       maxConnections: 2,
       maxMessages: 25,
