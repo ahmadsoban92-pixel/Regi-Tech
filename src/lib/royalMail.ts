@@ -80,7 +80,7 @@ export function buildRoyalMailImportOrder(order: RoyalMailOrderSource) {
   const billingAddress = order.customer.billingAddress ?? address;
   if (!order.reference || order.reference.length > 40) throw new Error("The order is missing a valid reference.");
   for (const [kind, value] of [["delivery", address], ["billing", billingAddress]] as const) {
-    if (!/^(united kingdom|uk|gb|great britain)$/i.test(value.country.trim())) {
+    if (!/^(united kingdom|uk|gb|great britain|england|scotland|wales|northern ireland)$/i.test(value.country.trim())) {
       throw new Error(`Royal Mail currently supports UK ${kind} addresses only.`);
     }
     if (!value.addressLine1.trim() || !value.town.trim() || !value.postcode.trim()) {

@@ -76,6 +76,15 @@ describe("Royal Mail order mapping", () => {
     expect(() => buildRoyalMailOrder({ ...order, customer: { ...order.customer, deliveryAddress: { ...order.customer.deliveryAddress, country: "France" } } }, { weightGrams: 220, lengthMm: 290, widthMm: 210, depthMm: 18 })).toThrow();
   });
 
+  it("accepts UK constituent countries returned by postcode lookup for delivery and billing", () => {
+    for (const country of ["England", "Scotland", "Wales", "Northern Ireland"]) {
+      const address = { ...order.customer.deliveryAddress, country };
+      const payload = buildRoyalMailImportOrder({ ...order, customer: { ...order.customer, deliveryAddress: address, billingAddress: address } });
+      expect(payload.items[0].recipient.address.countryCode).toBe("GBR");
+      expect(payload.items[0].billing.address.countryCode).toBe("GBR");
+    }
+  });
+
   it("checks the carrier's shorter address limit before reserving a booking", () => {
     expect(() => buildRoyalMailOrder({ ...order, customer: { ...order.customer, deliveryAddress: { ...order.customer.deliveryAddress, addressLine1: "a".repeat(101) } } }, { weightGrams: 220, lengthMm: 290, widthMm: 210, depthMm: 18 })).toThrow(/address/i);
   });
