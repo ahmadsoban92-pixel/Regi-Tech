@@ -19,6 +19,7 @@ type Result = {
 
 const kindLabels: Record<EmailOutboxKind, string> = {
   order_confirmation: "Order confirmation",
+  order_alert: "New paid order alert",
   dispatch_confirmation: "Dispatch confirmation",
   contact_alert: "Contact alert",
 };

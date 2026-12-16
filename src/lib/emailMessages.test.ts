@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   buildContactAlertMessage,
   buildDispatchMessage,
+  buildNewOrderAlertMessage,
   buildOrderConfirmationMessage,
   messageIdForDeduplicationKey,
   type OrderEmailInput,
@@ -15,8 +16,11 @@ const order: OrderEmailInput = {
       productName: "Crystal 3D",
       registration: "AB76 BCD",
       quantity: 2,
+      unitTotalPence: 1999,
       lineTotalPence: 3998,
       useType: "show",
+      details: ["Size: 5×7″", "Inner border: Black", "Slogan: “Ride with passion” (Rebel)"],
+      priceBreakdown: [{ label: "Base price", amountPence: 1499 }, { label: "Black inner border", amountPence: 500 }],
     },
   ],
   subtotalPence: 3998,
@@ -48,9 +52,12 @@ describe("transactional email messages", () => {
     expect(message.replyTo).toBe("info@regitech.co.uk");
     expect(message.subject).toBe("Order confirmed — RT-26123456");
     expect(message.text).toContain("2 × Crystal 3D — AB76 BCD");
+    expect(message.text).toContain("Inner border: Black");
+    expect(message.text).toContain("Black inner border: £5.00");
     expect(message.text).toContain("Subtotal: £39.98");
     expect(message.text).toContain("Delivery: Free");
-    expect(message.text).toContain("Total: £39.98");
+    expect(message.text).toContain("Total paid: £39.98");
+    expect(message.html).toContain("/assets/regitech/logo.png");
     expect(message.text).not.toContain("Discount:");
   });
 
@@ -63,8 +70,26 @@ describe("transactional email messages", () => {
     });
 
     expect(message.text).toContain("Discount: -£5.00");
-    expect(message.text).toContain("Total: £34.98");
+    expect(message.text).toContain("Total paid: £34.98");
     expect(message.text).toContain("Road-legal documents must be approved before dispatch");
+  });
+
+  it("provides a protected printable receipt link only when given a valid token", () => {
+    const token = "a".repeat(64);
+    const message = buildOrderConfirmationMessage({ ...order, receiptToken: token });
+    expect(message.html).toContain(`/receipt/${order.reference}?token=${token}`);
+    expect(message.text).toContain("View and print your receipt:");
+    expect(buildOrderConfirmationMessage({ ...order, receiptToken: "invalid" }).html).not.toContain("View and print receipt");
+  });
+
+  it("renders a separate paid-order alert to the business mailbox", () => {
+    const message = buildNewOrderAlertMessage(order);
+    expect(message.to).toBe("info@regitech.co.uk");
+    expect(message.replyTo).toBe("alex@example.com");
+    expect(message.subject).toBe("New paid website order — RT-26123456");
+    expect(message.text).toContain("Inner border: Black");
+    expect(message.text).toContain("/admin/orders/RT-26123456");
+    expect(message.html).toContain("/assets/regitech/logo.png");
   });
 
   it("renders carrier and tracking in a dispatch message", () => {

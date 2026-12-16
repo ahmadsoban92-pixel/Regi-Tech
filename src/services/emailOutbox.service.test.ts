@@ -13,7 +13,7 @@ import {
 const order: OrderEmailRecord = {
   reference: "RT-10000001",
   customer: { firstName: "Alex", lastName: "Rider", email: "alex@example.com" },
-  items: [{ productName: "Crystal 3D", registration: "AB12 CDE", quantity: 1, lineTotalPence: 2499, useType: "show" }],
+  items: [{ productName: "Crystal 3D", registration: "AB12 CDE", quantity: 1, unitTotalPence: 2499, lineTotalPence: 2499, useType: "show", details: ["Size: 5×7″"], priceBreakdown: [{ label: "Base price", amountPence: 2499 }] }],
   subtotalPence: 2499,
   deliveryPence: 0,
   discountPence: 0,
@@ -87,6 +87,14 @@ describe("email outbox processor", () => {
     await expect(processor()).resolves.toEqual({ claimed: 2, sent: 2, retrying: 0, failed: 0 });
     expect(sent[0]).toMatchObject({ to: "alex@example.com", subject: expect.stringContaining("dispatched") });
     expect(sent[1]).toMatchObject({ to: "info@regitech.co.uk", replyTo: "casey@example.com" });
+  });
+
+  it("sends a distinct paid-order alert to the business inbox", async () => {
+    const repo = repository([row("order_alert")]);
+    const sender = vi.fn().mockResolvedValue(undefined);
+    const processor = createEmailOutboxProcessor(repo, sender);
+    await expect(processor()).resolves.toMatchObject({ claimed: 1, sent: 1 });
+    expect(sender).toHaveBeenCalledWith(expect.objectContaining({ to: "info@regitech.co.uk", subject: "New paid website order — RT-10000001" }));
   });
 
   it("schedules transient SMTP failures for retry using a safe error", async () => {

@@ -3,6 +3,7 @@ import "server-only";
 import {
   buildContactAlertMessage,
   buildDispatchMessage,
+  buildNewOrderAlertMessage,
   buildOrderConfirmationMessage,
   messageIdForDeduplicationKey,
   type ContactEmailInput,
@@ -18,6 +19,9 @@ import {
   type EmailOutboxStatus,
 } from "@/lib/emailOutbox";
 import { getSupabaseAdmin } from "@/lib/supabaseAdmin";
+import { orderItemDetails, savedPriceLines } from "@/lib/orderReceiptDetails";
+import { createReceiptToken } from "@/lib/receiptAccess";
+import type { PlateConfiguration } from "@/types/order";
 import { classifyEmailError, sendEmailMessage } from "@/services/emailTransport.service";
 
 export type OrderEmailRecord = OrderEmailInput & {
@@ -106,14 +110,14 @@ export const emailOutboxRepository: EmailOutboxRepository = {
     const supabase = getSupabaseAdmin();
     const { data: order, error } = await supabase
       .from("orders")
-      .select("id,reference,customer,subtotal_pence,delivery_pence,discount_pence,total_pence,created_at,carrier,tracking_reference,dispatched_at")
+      .select("id,reference,customer,subtotal_pence,delivery_pence,discount_pence,total_pence,created_at,carrier,tracking_reference,dispatched_at,checkout_access_token_hash")
       .eq("id", entityId)
       .maybeSingle();
     if (error) throw new Error("Unable to load the queued order.");
     if (!order) return null;
     const { data: items, error: itemsError } = await supabase
       .from("order_items")
-      .select("configuration,quantity,line_total_pence")
+      .select("configuration,price_breakdown,quantity,unit_total_pence,line_total_pence")
       .eq("order_id", entityId)
       .order("position", { ascending: true });
     if (itemsError) throw new Error("Unable to load queued order items.");
@@ -131,8 +135,12 @@ export const emailOutboxRepository: EmailOutboxRepository = {
           productName: text(configuration.productName) || "Motorcycle plate",
           registration: text(configuration.registration),
           quantity: item.quantity,
+          unitTotalPence: item.unit_total_pence,
           lineTotalPence: item.line_total_pence,
           useType: text(configuration.useType),
+          details: orderItemDetails(item.configuration),
+          priceBreakdown: savedPriceLines(item.price_breakdown),
+          config: item.configuration as PlateConfiguration,
         };
       }),
       subtotalPence: order.subtotal_pence,
@@ -140,6 +148,7 @@ export const emailOutboxRepository: EmailOutboxRepository = {
       discountPence: order.discount_pence,
       totalPence: order.total_pence,
       createdAt: order.created_at,
+      receiptToken: createReceiptToken(order.reference, order.checkout_access_token_hash),
       carrier: order.carrier,
       trackingReference: order.tracking_reference,
       dispatchedAt: order.dispatched_at,
@@ -192,6 +201,8 @@ async function renderMessage(repository: EmailOutboxRepository, row: EmailOutbox
     if (!order) throw new MissingEmailSourceError();
     if (row.kind === "order_confirmation") {
       message = buildOrderConfirmationMessage(order);
+    } else if (row.kind === "order_alert") {
+      message = buildNewOrderAlertMessage(order);
     } else {
       if (!order.dispatchedAt) throw new MissingEmailSourceError();
       message = buildDispatchMessage({

@@ -34,6 +34,7 @@ describe("email outbox policy", () => {
   it("exports only the supported kinds and statuses", () => {
     expect(EMAIL_OUTBOX_KINDS).toEqual([
       "order_confirmation",
+      "order_alert",
       "dispatch_confirmation",
       "contact_alert",
     ]);
