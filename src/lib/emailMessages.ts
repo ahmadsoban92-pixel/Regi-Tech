@@ -45,6 +45,8 @@ export type DispatchEmailInput = {
   siteUrl?: string;
 };
 
+export type TrackingEmailInput = Omit<DispatchEmailInput, "dispatchedAt">;
+
 export type ContactEmailInput = {
   id: string;
   name: string;
@@ -201,6 +203,34 @@ export function buildNewOrderAlertMessage(input: OrderEmailInput): EmailMessage 
       ${summary.itemHtml}
       <table role="presentation" width="100%" cellspacing="0" cellpadding="7" style="margin-top:20px;color:#374151">${summary.totalsHtml}</table>
       <p style="margin:24px 0"><a href="${escapeHtml(adminUrl)}" style="display:inline-block;border-radius:6px;background:#ffd600;color:#111;padding:12px 20px;text-decoration:none;font-weight:700">Review order in Admin</a></p>`, input.siteUrl),
+  };
+}
+
+export function buildTrackingMessage(input: TrackingEmailInput): EmailMessage {
+  const name = `${input.customer.firstName} ${input.customer.lastName}`.trim();
+  const subject = `Tracking details for your Regi-Tech order — ${input.reference}`;
+  return {
+    to: input.customer.email,
+    replyTo: SUPPORT_EMAIL,
+    subject,
+    messageId: messageIdForDeduplicationKey(`tracking-update:${input.reference}`),
+    text: [
+      `Hi ${name},`,
+      "",
+      `Tracking details are available for order ${input.reference}.`,
+      `Carrier: ${input.carrier || "Delivery service"}`,
+      `Tracking reference: ${input.trackingReference}`,
+      "Tracking may not show updates until the parcel is accepted and scanned by the carrier.",
+      "",
+      `Questions? Reply to this email or visit ${publicUrl(input.siteUrl)}.`,
+    ].join("\n"),
+    html: htmlLayout(subject, `Tracking details for order ${input.reference}`, `
+      <h1 style="margin:0 0 16px;font-size:24px">Your tracking details</h1>
+      <p>Hi ${escapeHtml(name)},</p>
+      <p>Tracking details are available for order <strong>${escapeHtml(input.reference)}</strong>.</p>
+      <p><strong>Carrier:</strong> ${escapeHtml(input.carrier || "Delivery service")}<br><strong>Tracking reference:</strong> ${escapeHtml(input.trackingReference)}</p>
+      <p>Tracking may not show updates until the parcel is accepted and scanned by the carrier.</p>
+      <p>Questions? Reply to this email and we will help.</p>`, input.siteUrl),
   };
 }
 

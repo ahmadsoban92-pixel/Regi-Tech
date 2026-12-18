@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   buildContactAlertMessage,
   buildDispatchMessage,
+  buildTrackingMessage,
   buildNewOrderAlertMessage,
   buildOrderConfirmationMessage,
   messageIdForDeduplicationKey,
@@ -105,6 +106,19 @@ describe("transactional email messages", () => {
     expect(message.text).toContain("Carrier: Royal Mail");
     expect(message.text).toContain("Tracking reference: AA123456789GB");
     expect(message.html).toContain("AA123456789GB");
+  });
+
+  it("sends tracking details without claiming dispatch", () => {
+    const message = buildTrackingMessage({
+      reference: order.reference,
+      customer: order.customer,
+      carrier: "Royal Mail",
+      trackingReference: "AA123456789GB",
+    });
+    expect(message.subject).toContain("Tracking details");
+    expect(message.text).toContain("AA123456789GB");
+    expect(message.text).not.toContain("has been dispatched");
+    expect(message.html).toContain("accepted and scanned");
   });
 
   it("uses the customer address as Reply-To for a Contact alert", () => {

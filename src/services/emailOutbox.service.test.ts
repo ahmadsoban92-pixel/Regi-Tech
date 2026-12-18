@@ -89,6 +89,18 @@ describe("email outbox processor", () => {
     expect(sent[1]).toMatchObject({ to: "info@regitech.co.uk", replyTo: "casey@example.com" });
   });
 
+  it("sends a tracking update before dispatch is recorded", async () => {
+    const repo = repository([row("tracking_update")]);
+    repo.loadOrder = vi.fn().mockResolvedValue({ ...order, dispatchedAt: null });
+    const sender = vi.fn().mockResolvedValue(undefined);
+    const processor = createEmailOutboxProcessor(repo, sender);
+    await expect(processor()).resolves.toMatchObject({ claimed: 1, sent: 1 });
+    expect(sender).toHaveBeenCalledWith(expect.objectContaining({
+      to: "alex@example.com",
+      subject: expect.stringContaining("Tracking details"),
+    }));
+  });
+
   it("sends a distinct paid-order alert to the business inbox", async () => {
     const repo = repository([row("order_alert")]);
     const sender = vi.fn().mockResolvedValue(undefined);

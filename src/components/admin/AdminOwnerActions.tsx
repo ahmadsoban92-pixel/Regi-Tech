@@ -37,6 +37,7 @@ export function AdminOwnerActions({ initialCarrier, initialFulfilment, initialNo
           <p className="mt-1 text-[0.6875rem] leading-4 text-[#2b2d31]/50">{adminContent.detail.verificationNote}</p>
           <label className="mt-4 block text-xs font-medium" htmlFor="carrier">{adminContent.detail.carrier}<input className="admin-light-field mt-1" id="carrier" maxLength={100} name="carrier" onChange={(event) => setCarrier(event.target.value)} placeholder={adminContent.detail.carrierPlaceholder} value={carrier} /></label>
           <label className="mt-3 block text-xs font-medium" htmlFor="tracking-reference">{adminContent.detail.tracking}<input className="admin-light-field mt-1" id="tracking-reference" maxLength={120} name="tracking" onChange={(event) => setTracking(event.target.value)} placeholder={adminContent.detail.trackingPlaceholder} value={tracking} /></label>
+          <p className="mt-2 text-xs text-[#2b2d31]/70">Saving new tracking details emails the customer. Select Dispatched only after the parcel has been handed to the carrier.</p>
           <button className="admin-primary-action mt-3 rounded-md bg-[var(--accent)] px-3 py-2 text-xs font-semibold text-[#111] disabled:opacity-60" disabled={controlsPending || fulfilment === "cancelled" || shippingManaged} type="submit">{controlsPending ? "Saving…" : adminContent.detail.saveCarrier}</button>
           {controlsState.message ? <p aria-live="polite" className={`mt-3 text-xs ${controlsState.success ? "text-emerald-700" : "text-red-600"}`}>{controlsState.message}</p> : null}
         </form>

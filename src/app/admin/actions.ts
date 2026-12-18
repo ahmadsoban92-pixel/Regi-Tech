@@ -38,19 +38,25 @@ export async function saveOrderControls(_state: AdminActionState, formData: Form
     if (shipment) {
       return { success: false, message: "This order has a Royal Mail booking. Use the shipment controls or reconcile it first." };
     }
+    const dispatching = current.fulfilmentStatus !== parsed.data.fulfilment && parsed.data.fulfilment === "dispatched";
+    const trackingAdded = current.paymentStatus === "paid" && !dispatching && !current.trackingReference.trim() && !!parsed.data.tracking;
     if (current.verificationStatus !== parsed.data.verification) {
       await adminRepository.updateVerification(parsed.data.reference, parsed.data.verification, actor);
     }
-    await adminRepository.saveCarrier(parsed.data.reference, parsed.data.carrier, parsed.data.tracking, actor);
+    // A dispatch update writes tracking and fulfilment together, so it queues only the dispatch email.
+    if (!dispatching) {
+      await adminRepository.saveCarrier(parsed.data.reference, parsed.data.carrier, parsed.data.tracking, actor);
+      if (current.paymentStatus === "paid" && current.trackingReference !== parsed.data.tracking && parsed.data.tracking) scheduleEmailOutboxProcessing();
+    }
     if (current.fulfilmentStatus !== parsed.data.fulfilment) {
       await adminRepository.updateFulfilment(parsed.data.reference, parsed.data.fulfilment, actor, {
         carrier: parsed.data.carrier,
         trackingReference: parsed.data.tracking,
       });
-      if (parsed.data.fulfilment === "dispatched") scheduleEmailOutboxProcessing();
+      if (dispatching) scheduleEmailOutboxProcessing();
     }
     refreshOrder(parsed.data.reference);
-    return { success: true, message: "Order controls saved." };
+    return { success: true, message: dispatching ? "Order marked dispatched; dispatch email queued." : trackingAdded ? "Tracking saved; customer tracking email queued." : "Order controls saved." };
   } catch (error) {
     return { success: false, message: error instanceof Error ? error.message : "Unable to save the order." };
   }

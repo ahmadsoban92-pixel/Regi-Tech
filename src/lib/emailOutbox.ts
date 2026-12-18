@@ -1,6 +1,7 @@
 export const EMAIL_OUTBOX_KINDS = [
   "order_confirmation",
   "order_alert",
+  "tracking_update",
   "dispatch_confirmation",
   "contact_alert",
 ] as const;

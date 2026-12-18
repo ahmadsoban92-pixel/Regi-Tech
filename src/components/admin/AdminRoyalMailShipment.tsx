@@ -23,7 +23,7 @@ export function AdminRoyalMailShipment({ reference, shipment, importState, confi
         importState?.status === "imported" ? <div className="mt-3 space-y-2 text-xs">
           <p className="font-semibold text-emerald-700">Order imported into Click &amp; Drop{importState.externalOrderId ? ` (#${importState.externalOrderId})` : ""}.</p>
           <p>In Click &amp; Drop, check the packed weight and size, choose the postage service, generate and print the label, then manifest the order.</p>
-          <p>After dispatch, add the tracking number and update fulfilment below so the customer receives the dispatch update.</p>
+          <p>When the label gives you a tracking number, save it below to email the customer. Mark the order Dispatched after handing the parcel to Royal Mail.</p>
           <p>If this order is cancelled, also remove or cancel its Click &amp; Drop order.</p>
         </div> : importState?.status === "failed" ? <div className="mt-3 space-y-3 text-xs"><p className="text-red-700">Automatic import needs attention: {importState.lastError} Check this reference in Click &amp; Drop before retrying to avoid duplicates.</p><form action={retryAction}><input name="reference" type="hidden" value={reference} /><button className="admin-primary-action rounded-md border border-[#d1d5db] px-3 py-2 font-semibold disabled:opacity-60" disabled={retryPending} type="submit">{retryPending ? "Retrying…" : "Retry import"}</button><Feedback {...retryState} /></form></div> :
           importState ? <p className="mt-3 text-xs text-[#2b2d31]/65">{importState.status === "processing" ? "Sending the paid order to Click & Drop…" : "Waiting to import the paid order into Click & Drop. It will retry automatically if needed."}</p> :

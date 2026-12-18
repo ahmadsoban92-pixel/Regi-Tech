@@ -5,6 +5,7 @@ import {
   buildDispatchMessage,
   buildNewOrderAlertMessage,
   buildOrderConfirmationMessage,
+  buildTrackingMessage,
   messageIdForDeduplicationKey,
   type ContactEmailInput,
   type EmailMessage,
@@ -203,6 +204,14 @@ async function renderMessage(repository: EmailOutboxRepository, row: EmailOutbox
       message = buildOrderConfirmationMessage(order);
     } else if (row.kind === "order_alert") {
       message = buildNewOrderAlertMessage(order);
+    } else if (row.kind === "tracking_update") {
+      if (!order.trackingReference.trim()) throw new MissingEmailSourceError();
+      message = buildTrackingMessage({
+        reference: order.reference,
+        customer: order.customer,
+        carrier: order.carrier,
+        trackingReference: order.trackingReference,
+      });
     } else {
       if (!order.dispatchedAt) throw new MissingEmailSourceError();
       message = buildDispatchMessage({
