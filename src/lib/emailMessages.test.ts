@@ -106,6 +106,10 @@ describe("transactional email messages", () => {
     expect(message.text).toContain("Carrier: Royal Mail");
     expect(message.text).toContain("Tracking reference: AA123456789GB");
     expect(message.html).toContain("AA123456789GB");
+    expect(message.html).toContain('href="https://www.royalmail.com/portal/rm/track?trackNumber=AA123456789GB"');
+    expect(message.text).toContain("Track your delivery: https://www.royalmail.com/portal/rm/track?trackNumber=AA123456789GB");
+    expect(message.html).toContain("Postage label created on 27 Nov 2026 at 06:00");
+    expect(message.text).toContain("Postage label created on 27 Nov 2026 at 06:00");
   });
 
   it("sends tracking details without claiming dispatch", () => {
@@ -119,6 +123,14 @@ describe("transactional email messages", () => {
     expect(message.text).toContain("AA123456789GB");
     expect(message.text).not.toContain("has been dispatched");
     expect(message.html).toContain("accepted and scanned");
+  });
+
+  it("links a spaced Royal Mail reference but leaves invalid and other-carrier references plain", () => {
+    const input = { reference: order.reference, customer: order.customer, carrier: "Royal Mail", trackingReference: "QM 4347 9518 1GB" };
+    const linked = buildTrackingMessage(input);
+    expect(linked.html).toContain('href="https://www.royalmail.com/portal/rm/track?trackNumber=QM434795181GB"');
+    expect(buildTrackingMessage({ ...input, trackingReference: "wrong/number" }).html).not.toContain("royalmail.com/portal/rm/track");
+    expect(buildTrackingMessage({ ...input, carrier: "Other courier" }).html).not.toContain("royalmail.com/portal/rm/track");
   });
 
   it("uses the customer address as Reply-To for a Contact alert", () => {

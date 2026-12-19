@@ -47,6 +47,13 @@ export type DispatchEmailInput = {
 
 export type TrackingEmailInput = Omit<DispatchEmailInput, "dispatchedAt">;
 
+function royalMailTrackingUrl(carrier: string, reference: string): string | null {
+  if (!/^royal mail$/i.test(carrier.trim())) return null;
+  const trackingNumber = reference.replace(/\s+/g, "").toUpperCase();
+  if (!/^[A-Z]{2}\d{9}GB$/.test(trackingNumber)) return null;
+  return `https://www.royalmail.com/portal/rm/track?trackNumber=${encodeURIComponent(trackingNumber)}`;
+}
+
 export type ContactEmailInput = {
   id: string;
   name: string;
@@ -209,6 +216,7 @@ export function buildNewOrderAlertMessage(input: OrderEmailInput): EmailMessage 
 export function buildTrackingMessage(input: TrackingEmailInput): EmailMessage {
   const name = `${input.customer.firstName} ${input.customer.lastName}`.trim();
   const subject = `Tracking details for your Regi-Tech order — ${input.reference}`;
+  const trackingUrl = royalMailTrackingUrl(input.carrier, input.trackingReference);
   return {
     to: input.customer.email,
     replyTo: SUPPORT_EMAIL,
@@ -220,6 +228,7 @@ export function buildTrackingMessage(input: TrackingEmailInput): EmailMessage {
       `Tracking details are available for order ${input.reference}.`,
       `Carrier: ${input.carrier || "Delivery service"}`,
       `Tracking reference: ${input.trackingReference}`,
+      ...(trackingUrl ? [`Track your delivery: ${trackingUrl}`] : []),
       "Tracking may not show updates until the parcel is accepted and scanned by the carrier.",
       "",
       `Questions? Reply to this email or visit ${publicUrl(input.siteUrl)}.`,
@@ -228,7 +237,7 @@ export function buildTrackingMessage(input: TrackingEmailInput): EmailMessage {
       <h1 style="margin:0 0 16px;font-size:24px">Your tracking details</h1>
       <p>Hi ${escapeHtml(name)},</p>
       <p>Tracking details are available for order <strong>${escapeHtml(input.reference)}</strong>.</p>
-      <p><strong>Carrier:</strong> ${escapeHtml(input.carrier || "Delivery service")}<br><strong>Tracking reference:</strong> ${escapeHtml(input.trackingReference)}</p>
+      <p><strong>Carrier:</strong> ${escapeHtml(input.carrier || "Delivery service")}<br><strong>Tracking reference:</strong> ${trackingUrl ? `<a href="${escapeHtml(trackingUrl)}" style="color:#1d4ed8;text-decoration:underline">${escapeHtml(input.trackingReference)}</a>` : escapeHtml(input.trackingReference)}</p>
       <p>Tracking may not show updates until the parcel is accepted and scanned by the carrier.</p>
       <p>Questions? Reply to this email and we will help.</p>`, input.siteUrl),
   };
@@ -237,6 +246,8 @@ export function buildTrackingMessage(input: TrackingEmailInput): EmailMessage {
 export function buildDispatchMessage(input: DispatchEmailInput): EmailMessage {
   const name = `${input.customer.firstName} ${input.customer.lastName}`.trim();
   const subject = `Your Regi-Tech order has been dispatched — ${input.reference}`;
+  const trackingUrl = royalMailTrackingUrl(input.carrier, input.trackingReference);
+  const labelDate = formatDate(input.dispatchedAt).replace(", ", " at ");
   return {
     to: input.customer.email,
     replyTo: SUPPORT_EMAIL,
@@ -248,7 +259,8 @@ export function buildDispatchMessage(input: DispatchEmailInput): EmailMessage {
       `Your order ${input.reference} has been dispatched.`,
       `Carrier: ${input.carrier || "Delivery service"}`,
       `Tracking reference: ${input.trackingReference || "Not provided"}`,
-      `Dispatched: ${formatDate(input.dispatchedAt)}`,
+      ...(trackingUrl ? [`Track your delivery: ${trackingUrl}`] : []),
+      `Postage label created on ${labelDate}`,
       "",
       "Royal Mail Tracked 48 is normally estimated at 2–3 working days after dispatch.",
       `Questions? Reply to this email or visit ${publicUrl(input.siteUrl)}.`,
@@ -257,8 +269,8 @@ export function buildDispatchMessage(input: DispatchEmailInput): EmailMessage {
       <h1 style="margin:0 0 16px;font-size:24px">Your order is on its way</h1>
       <p>Hi ${escapeHtml(name)},</p>
       <p>Your order <strong>${escapeHtml(input.reference)}</strong> has been dispatched.</p>
-      <p><strong>Carrier:</strong> ${escapeHtml(input.carrier || "Delivery service")}<br><strong>Tracking reference:</strong> ${escapeHtml(input.trackingReference || "Not provided")}</p>
-      <p style="color:#6b7280;font-size:13px">Dispatched ${escapeHtml(formatDate(input.dispatchedAt))}</p>
+      <p><strong>Carrier:</strong> ${escapeHtml(input.carrier || "Delivery service")}<br><strong>Tracking reference:</strong> ${trackingUrl ? `<a href="${escapeHtml(trackingUrl)}" style="color:#1d4ed8;text-decoration:underline">${escapeHtml(input.trackingReference)}</a>` : escapeHtml(input.trackingReference || "Not provided")}</p>
+      <p style="color:#6b7280;font-size:13px">Postage label created on ${escapeHtml(labelDate)}</p>
       <p>Royal Mail Tracked 48 is normally estimated at 2–3 working days after dispatch.</p>
       <p>Questions? Reply to this email and we will help.</p>`, input.siteUrl),
   };
